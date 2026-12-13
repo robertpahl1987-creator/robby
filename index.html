@@ -245,6 +245,20 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
       <form id="teach" class="row"><input class="in" id="teachIn" style="flex:1" placeholder="Bring Robby etwas bei …" aria-label="Robby etwas beibringen"><button class="btn">Merken</button></form>
       <input class="in" id="memSearch" type="search" placeholder="Im Gedächtnis suchen …" aria-label="Im Gedächtnis suchen">
       <ul id="facts"></ul>
+      <div class="box" id="syncBox">
+        <h3>☁️ Auf allen Geräten</h3>
+        <p id="syncTxt"></p>
+        <div id="syncOff" class="row" style="display:grid;gap:8px">
+          <button class="btn dark" id="syncNew" type="button">☁️ Sync einschalten (neuer Code)</button>
+          <p style="margin:0">Schon auf einem anderen Gerät eingeschaltet? Dort den Code kopieren und hier einfügen:</p>
+          <div class="row"><input class="in" id="syncIn" style="flex:1" placeholder="Sync-Code" autocomplete="off" spellcheck="false" aria-label="Sync-Code"><button class="btn" id="syncJoin" type="button">Verbinden</button></div>
+        </div>
+        <div id="syncOnBox" hidden style="display:grid;gap:8px">
+          <div class="row"><button class="btn" id="syncShow" type="button">🔑 Code anzeigen</button><button class="btn" id="syncCopy" type="button">Code kopieren</button><button class="btn" id="syncGo" type="button">🔄 Jetzt abgleichen</button></div>
+          <p id="syncCode" hidden style="font-family:monospace;font-size:18px;font-weight:700;overflow-wrap:anywhere;margin:0"></p>
+          <button class="btn" id="syncOffBtn" type="button">Sync ausschalten</button>
+        </div>
+      </div>
       <div class="box">
         <h3>Sicherung</h3>
         <p>Robbys Wissen liegt nur auf diesem Gerät. So nimmst du es mit, z. B. von der App auf die Webseite:</p>
@@ -458,7 +472,7 @@ async function gemini(contents,system,search){
 let facts=ls.get('robby-wissen',[]);
 let xp=ls.get('robby-xp',0);
 const points=()=>facts.length*10+xp,level=()=>1+Math.floor(points()/50);
-function addXp(n){xp+=n;ls.set('robby-xp',xp);renderMem()}
+function addXp(n){xp+=n;ls.set('robby-xp',xp);renderMem();if(typeof syncSoon==='function')syncSoon()}
 let lastLvl=ls.get('robby-lvl',0);
 function checkLevelUp(l){if(l>lastLvl){const first=!lastLvl;lastLvl=l;ls.set('robby-lvl',l);if(first)return;
   const neu=OUTFITS.filter(o=>o.lvl===l).map(o=>o.name).concat(COLORS.filter(c=>c.lvl===l).map(c=>'Farbe '+c.name));
@@ -485,7 +499,7 @@ function flash(text){say.textContent='💡 Gelernt: '+(text.length>90?text.slice
 function learn(text,src){
   text=String(text).replace(/\s+/g,' ').replace(/\*\*/g,'').trim().slice(0,300);if(text.length<4)return false;
   if(facts.some(f=>f.text.toLowerCase()===text.toLowerCase()))return false;
-  facts.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),text,src,ts:Date.now()});
+  const nid=Date.now().toString(36)+Math.random().toString(36).slice(2,6);facts.unshift({id:nid,text,src,ts:Date.now()});if(typeof markDirty==='function')markDirty(nid);
   if(facts.length>1000)facts.length=1000;
   ls.set('robby-wissen',facts);renderMem();flash(text);return true;
 }
@@ -638,7 +652,7 @@ function renderWardrobe(){const l=level();
   $('#wLvl').textContent='Robby ist auf Level '+l+'. Neue Sachen gibt es, wenn er dazulernt oder ihr Quiz spielt.';}
 function wearToggle(id){const o=OUTFITS.find(x=>x.id===id);if(!o)return;
   if(look.wear.includes(id))look.wear=look.wear.filter(x=>x!==id);else{if(o.kopf)look.wear=look.wear.filter(x=>!(OUTFITS.find(y=>y.id===x)||{}).kopf);look.wear.push(id)}
-  ls.set('robby-look',look);applyLook();renderWardrobe();mood('happy');setTimeout(()=>mood(''),1200)}
+  ls.set('robby-look',look);touchState('look');applyLook();renderWardrobe();mood('happy');setTimeout(()=>mood(''),1200)}
 const MOUTH={normal:'M142 146 q18 16 36 0 q-18 6 -36 0z',froh:'M140 144 q20 20 40 0 q-20 6 -40 0z',lachen:'M138 140 q22 30 44 0z',traurig:'M144 158 q16 -12 32 0 q-16 -4 -32 0z',ueberrascht:'M152 150 a8 9 0 1 0 16 0 a8 9 0 1 0 -16 0z',nachdenklich:'M146 152 q14 4 28 -4 q-14 2 -28 4z'};
 const BROWS={traurig:['M112 78 q18 -2 34 8','M174 86 q16 -10 34 -8'],ueberrascht:['M110 76 q18 -14 36 0','M174 76 q18 -14 36 0'],nachdenklich:['M112 84 q18 -4 34 0','M174 76 q18 -10 36 2']};
 let faceT=0;
@@ -722,11 +736,90 @@ Heute gefragt wurde:\n${fragen||'- (nichts Besonderes)'}\nHeute gelernt:\n${lern
   const r=await gemini([{role:'user',parts:[{text:prompt}]}],'Du bist Robby, ein freundlicher Roboter, der Tagebuch schreibt.',false);learning=false;
   if(!auto){$('#dWrite').disabled=false;$('#dWrite').textContent='✍️ Heute schreiben'}
   if(r.error){if(!auto)say.textContent=r.error;return}
-  diary=diary.filter(e=>new Date(e.ts).toDateString()!==td);diary.unshift({ts:Date.now(),text:clean(r.text)});if(diary.length>365)diary.length=365;ls.set('robby-tagebuch',diary);renderDiary();
+  diary=diary.filter(e=>new Date(e.ts).toDateString()!==td);diary.unshift({ts:Date.now(),text:clean(r.text)});if(diary.length>365)diary.length=365;ls.set('robby-tagebuch',diary);renderDiary();syncSoon();
   say.textContent='📔 Ich habe in mein Tagebuch geschrieben.';
 }
 $('#dWrite').addEventListener('click',()=>writeDiary(false));
 function diaryAuto(){if(new Date().getHours()>=19&&!diary.some(e=>new Date(e.ts).toDateString()===today()))setTimeout(()=>{if(!busy)writeDiary(true)},20000)}
+
+/* ===== Gedächtnis auf allen Geräten (Supabase) ===== */
+const SB='https://qoatkmjobrlnqadsfmhs.supabase.co/rest/v1/',SBKEY='sb_publishable_J84AUIbZnb_CZuak5SiKRg_f5nLkn1w';
+let sync=Object.assign({code:'',last:'1970-01-01T00:00:00Z',dirty:[],dels:[],at:0},ls.get('robby-sync',{}));
+let stTs=ls.get('robby-state-ts',{});
+const saveSync=()=>ls.set('robby-sync',sync);
+function touchState(k){stTs[k]=Date.now();ls.set('robby-state-ts',stTs);syncSoon()}
+function sbReq(method,path,body,extra){
+  const h=Object.assign({apikey:SBKEY,'x-robby-code':sync.code,'Content-Type':'application/json'},extra||{});
+  if(APP&&APP.http2)return new Promise(res=>{const id='s'+(++rid);pending[id]=res;APP.http2(id,method,SB+path,JSON.stringify(h),body||'')});
+  return fetch(SB+path,{method,headers:h,body:body||undefined}).then(async r=>({status:r.status,text:await r.text()})).catch(()=>({status:0,text:''}));
+}
+function markDirty(id){if(!sync.code)return;if(!sync.dirty.includes(id))sync.dirty.push(id);sync.dels=sync.dels.filter(x=>x!==id);saveSync();syncSoon()}
+function markDel(id){if(!sync.code)return;sync.dirty=sync.dirty.filter(x=>x!==id);if(!sync.dels.includes(id))sync.dels.push(id);saveSync();syncSoon()}
+let syncT=0,syncing=false;
+function syncSoon(){if(!sync.code)return;clearTimeout(syncT);syncT=setTimeout(syncNow,2500)}
+function stateLocal(){return {xp,look,tagebuch:diary,quiz:ls.get('robby-quiz-best',{}),profil:{name:cfg.name,ort:cfg.ort}}}
+async function syncNow(manual){
+  if(!sync.code||syncing)return;syncing=true;let ok=true;
+  try{
+    // 1) eigene Änderungen hochladen
+    const rows=sync.dirty.map(id=>facts.find(f=>f.id===id)).filter(Boolean).map(f=>({code:sync.code,id:f.id,text:f.text,src:f.src||'',ts:f.ts||0,deleted:false}))
+      .concat(sync.dels.map(id=>({code:sync.code,id,text:'',src:'',ts:0,deleted:true})));
+    for(let i=0;i<rows.length;i+=200){
+      const r=await sbReq('POST','robby_wissen?on_conflict=code,id',JSON.stringify(rows.slice(i,i+200)),{Prefer:'resolution=merge-duplicates,return=minimal'});
+      if(r.status<200||r.status>=300){ok=false;break}
+    }
+    if(ok){sync.dirty=[];sync.dels=[];saveSync()}
+    // 2) Neues von anderen Geräten holen
+    let more=true,changed=false,guard=0;
+    while(ok&&more&&guard++<20){
+      const r=await sbReq('GET','robby_wissen?select=id,text,src,ts,deleted,updated_at&updated_at=gt.'+encodeURIComponent(sync.last)+'&order=updated_at.asc&limit=500');
+      if(r.status!==200){ok=false;break}
+      let list=[];try{list=JSON.parse(r.text)}catch(e){ok=false;break}
+      list.forEach(x=>{const id=String(x.id);if(sync.dirty.includes(id))return;const i=facts.findIndex(f=>f.id===id);
+        if(x.deleted){if(i>=0){facts.splice(i,1);changed=true}}
+        else{const f={id,text:String(x.text).slice(0,400),src:String(x.src||''),ts:Number(x.ts)||0};if(i>=0){if(facts[i].text!==f.text){facts[i]=f;changed=true}}else{facts.push(f);changed=true}}
+        if(x.updated_at>sync.last)sync.last=x.updated_at});
+      more=list.length===500;
+    }
+    if(changed){facts.sort((a,b)=>b.ts-a.ts);ls.set('robby-wissen',facts);renderMem()}
+    // 3) Level, Outfit, Tagebuch, Quiz, Profil abgleichen
+    if(ok){
+      const r=await sbReq('GET','robby_zustand?select=key,value');
+      if(r.status===200){let rem={};try{JSON.parse(r.text).forEach(x=>rem[x.key]=x.value)}catch(e){}
+        const loc=stateLocal(),up=[],apply={};
+        const newer=(k,v)=>{const rt=(rem[k]&&rem[k].t)||0,lt=stTs[k]||0;if(rt>lt){apply[k]=rem[k].v;stTs[k]=rt}else if(lt>rt||!rem[k])up.push({key:k,value:{t:lt||1,v}})};
+        newer('look',loc.look);newer('profil',loc.profil);
+        const rx=Number(rem.xp&&rem.xp.v)||0;if(rx>xp){xp=rx;ls.set('robby-xp',xp)}else if(xp>rx)up.push({key:'xp',value:{v:xp}});
+        const rq=(rem.quiz&&rem.quiz.v)||{},q={...rq};let qd=!rem.quiz;Object.entries(loc.quiz).forEach(([k,v])=>{if(!(q[k]>=v)){q[k]=v;qd=true}});ls.set('robby-quiz-best',q);if(qd)up.push({key:'quiz',value:{v:q}});
+        const rd=Array.isArray(rem.tagebuch&&rem.tagebuch.v)?rem.tagebuch.v:[],byDay={};
+        rd.concat(diary).forEach(e=>{if(e&&e.ts&&typeof e.text==='string'){const d=new Date(e.ts).toDateString();if(!byDay[d]||byDay[d].ts<e.ts)byDay[d]={ts:Number(e.ts),text:e.text.slice(0,3000)}}});
+        const md=Object.values(byDay).sort((a,b)=>b.ts-a.ts).slice(0,365);
+        if(md.length!==rd.length||md.some((e,i)=>!rd[i]||rd[i].ts!==e.ts))up.push({key:'tagebuch',value:{v:md}});
+        diary=md;ls.set('robby-tagebuch',diary);
+        if(apply.look&&typeof apply.look==='object'){look=Object.assign({wear:[],color:'tuerkis'},apply.look);look.wear=Array.isArray(look.wear)?look.wear.map(String):[];ls.set('robby-look',look);applyLook()}
+        if(apply.profil&&typeof apply.profil==='object'){cfg.name=String(apply.profil.name||'').slice(0,40);cfg.ort=String(apply.profil.ort||'Berlin').slice(0,60);saveCfg()}
+        ls.set('robby-state-ts',stTs);renderMem();
+        if(up.length){const w=await sbReq('POST','robby_zustand?on_conflict=code,key',JSON.stringify(up.map(x=>({code:sync.code,key:x.key,value:x.value}))),{Prefer:'resolution=merge-duplicates,return=minimal'});if(w.status<200||w.status>=300)ok=false}
+      }else ok=false;
+    }
+  }catch(e){ok=false}
+  syncing=false;if(ok){sync.at=Date.now();saveSync()}
+  renderSync(ok?'':'⚠️ Abgleich gerade nicht möglich – ich versuche es später nochmal.');
+  if(manual)say.textContent=ok?'☁️ Gedächtnis abgeglichen!':'☁️ Abgleich hat nicht geklappt.';
+}
+function newCode(){const a='abcdefghjkmnpqrstuvwxyz23456789',r=new Uint32Array(32);crypto.getRandomValues(r);return Array.from(r,x=>a[x%a.length]).join('')}
+const showCode=c=>c.match(/.{1,4}/g).join('-');
+function syncStart(code){sync={code,last:'1970-01-01T00:00:00Z',dirty:facts.map(f=>f.id),dels:[],at:0};saveSync();renderSync();syncNow(true)}
+function renderSync(err){const on=!!sync.code;$('#syncOff').hidden=on;$('#syncOff').style.display=on?'none':'grid';$('#syncOnBox').hidden=!on;$('#syncOnBox').style.display=on?'grid':'none';
+  $('#syncTxt').textContent=err||(on?'✓ Eingeschaltet – Robbys Wissen, Level, Outfit und Tagebuch sind auf allen verbundenen Geräten gleich.'+(sync.at?' Zuletzt abgeglichen: '+new Date(sync.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.':''):'Schalte den Sync ein, dann teilen sich Handy-App und Webseite ein Gedächtnis. Der Code ist wie ein Passwort – gib ihn niemandem.');
+  $('#syncCode').textContent=on?showCode(sync.code):''}
+$('#syncNew').addEventListener('click',()=>syncStart(newCode()));
+$('#syncJoin').addEventListener('click',()=>{const c=$('#syncIn').value.toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<24){$('#syncTxt').textContent='Der Code ist zu kurz – bitte komplett einfügen.';return}$('#syncIn').value='';syncStart(c)});
+$('#syncShow').addEventListener('click',()=>{const p=$('#syncCode');p.hidden=!p.hidden});
+$('#syncCopy').addEventListener('click',async()=>{$('#syncTxt').textContent=(await copy(showCode(sync.code)))?'✓ Code kopiert. Auf dem anderen Gerät unter 🧠 → „Verbinden“ einfügen.':'Kopieren nicht möglich – tippe auf „Code anzeigen“.'});
+$('#syncGo').addEventListener('click',()=>syncNow(true));
+$('#syncOffBtn').addEventListener('click',()=>{sync={code:'',last:'1970-01-01T00:00:00Z',dirty:[],dels:[],at:0};saveSync();renderSync();say.textContent='☁️ Sync ausgeschaltet. Das Wissen bleibt auf diesem Gerät.'});
+setInterval(()=>{if(sync.code&&document.visibilityState==='visible')syncNow()},90000);
 
 /* ===== Mehr-Menü ===== */
 const TILES=[];
@@ -734,7 +827,7 @@ function addTile(icon,title,sub,fn){TILES.push({icon,title,sub,fn});renderTiles(
 function renderTiles(){const g=$('#tiles');g.innerHTML='';TILES.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.className='tile';b.dataset.i=i;
   const h=document.createElement('b');h.textContent=x.icon+' '+x.title;const s=document.createElement('small');s.textContent=x.sub;b.append(h,s);g.append(b)})}
 $('#wOut').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)wearToggle(b.dataset.id)});
-$('#wCol').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b){look.color=b.dataset.id;ls.set('robby-look',look);applyLook();renderWardrobe()}});
+$('#wCol').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b){look.color=b.dataset.id;ls.set('robby-look',look);touchState('look');applyLook();renderWardrobe()}});
 $('#tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)TILES[b.dataset.i].fn()});
 $('#more').addEventListener('click',()=>openPanel('morePanel'));
 addTile('☀️','Briefing','Wetter, Nachrichten, Termine',briefing);
@@ -843,7 +936,7 @@ $('#mic').addEventListener('click',()=>{
 });
 
 /* ===== Panels ===== */
-function openPanel(id){document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!==id);if(id==='mem')renderMem();if(id==='set')fillSettings()}
+function openPanel(id){document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!==id);if(id==='mem'){renderMem();renderSync()}if(id==='set')fillSettings()}
 function closePanels(){let any=false;document.querySelectorAll('.panel').forEach(p=>{if(!p.hidden&&p.id!=='welcome'){p.hidden=true;any=true}});return any}
 window.zurueck=()=>closePanels();
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closePanels));
@@ -889,13 +982,13 @@ fig.addEventListener('click',()=>{mood('happy');say.textContent=pick(['Hihi, das
 $('#brain').addEventListener('click',()=>openPanel('mem'));
 $('#gear').addEventListener('click',()=>openPanel('set'));
 $('#memSearch').addEventListener('input',renderMem);
-$('#facts').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;facts=facts.filter(f=>f.id!==b.dataset.id);ls.set('robby-wissen',facts);renderMem()});
+$('#facts').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;markDel(b.dataset.id);facts=facts.filter(f=>f.id!==b.dataset.id);ls.set('robby-wissen',facts);renderMem()});
 $('#learnNow').addEventListener('click',()=>{lastAct=Date.now();closePanels();selfLearn(true)});
 $('#teach').addEventListener('submit',e=>{e.preventDefault();if(learn($('#teachIn').value,'beigebracht')){$('#teachIn').value='';mood('happy');setTimeout(()=>mood(''),1500)}});
 $('#exp').addEventListener('click',async()=>{$('#impMsg').textContent=(await copy(JSON.stringify({robby:1,facts})))?'✓ Wissen kopiert. Füge es woanders bei „Wissen einfügen“ ein.':'Kopieren nicht möglich.'});
 $('#impOpen').addEventListener('click',()=>{$('#impBox').hidden=false;$('#impTxt').focus()});
 $('#imp').addEventListener('click',()=>{try{const d=JSON.parse($('#impTxt').value);let n=0;
-  (d.facts||[]).forEach(f=>{if(f&&typeof f.text==='string'&&!facts.some(x=>x.text.toLowerCase()===f.text.toLowerCase())){facts.push({id:String(f.id||Math.random().toString(36).slice(2)),text:f.text.slice(0,300),src:String(f.src||'beigebracht'),ts:Number(f.ts)||Date.now()});n++}});
+  (d.facts||[]).forEach(f=>{if(f&&typeof f.text==='string'&&!facts.some(x=>x.text.toLowerCase()===f.text.toLowerCase())){const nf={id:String(f.id||Math.random().toString(36).slice(2)).slice(0,40),text:f.text.slice(0,300),src:String(f.src||'beigebracht'),ts:Number(f.ts)||Date.now()};facts.push(nf);markDirty(nf.id);n++}});
   facts.sort((a,b)=>b.ts-a.ts);ls.set('robby-wissen',facts);renderMem();$('#impMsg').textContent='✓ '+n+' neue Einträge übernommen.';$('#impBox').hidden=true;$('#impTxt').value=''}
   catch(e){$('#impMsg').textContent='Das konnte ich nicht lesen.'}});
 $('#keyShow').addEventListener('click',()=>{const k=$('#key');k.type=k.type==='password'?'text':'password'});
@@ -903,19 +996,19 @@ $('#keySave').addEventListener('click',()=>saveKey($('#key').value,$('#keyMsg'))
 $('#keyDel').addEventListener('click',()=>{cfg.key='';cfg.model='';saveCfg();$('#key').value='';$('#keyMsg').textContent='Schlüssel gelöscht.';updateDot()});
 $('#model').addEventListener('change',e=>{cfg.model=e.target.value;saveCfg()});
 $('#imgModel').addEventListener('change',e=>{cfg.imgModel=e.target.value;saveCfg()});
-$('#optName').addEventListener('change',e=>{cfg.name=e.target.value.trim().slice(0,40);saveCfg()});
-$('#optOrt').addEventListener('change',e=>{cfg.ort=e.target.value.trim().slice(0,60)||'Berlin';saveCfg()});
+$('#optName').addEventListener('change',e=>{cfg.name=e.target.value.trim().slice(0,40);saveCfg();touchState('profil')});
+$('#optOrt').addEventListener('change',e=>{cfg.ort=e.target.value.trim().slice(0,60)||'Berlin';saveCfg();touchState('profil')});
 $('#optSearch').addEventListener('change',e=>{cfg.search=e.target.checked;saveCfg()});
 $('#optSelf').addEventListener('change',e=>{cfg.self=e.target.checked;saveCfg()});
 $('#optSpeak').addEventListener('change',e=>{cfg.speak=e.target.checked;saveCfg();updateDot()});
 $('#wGo').addEventListener('click',async()=>{if(await saveKey($('#wKey').value,$('#wMsg'))){$('#welcome').hidden=true;mood('happy');say.textContent='Danke! Jetzt kann ich richtig denken. Frag mich was!';setTimeout(()=>mood(''),1600)}});
 $('#updBtn').addEventListener('click',()=>{if(APP&&APP.updateSuchen){$('#updTxt').textContent='Suche nach Update …';APP.updateSuchen()}});
 window.updateStatus=t=>{const [art,v]=String(t).split(':');const map={aktuell:'Version '+v+' – du bist aktuell.',lade:'Neue Version '+v+' wird geladen …',bereit:'Version '+v+' bereit – bitte Installation bestätigen.',erlaubnis:'Update '+v+' da – bitte „Aus dieser Quelle zulassen“ erlauben.',offline:'Version '+v+' – Update-Prüfung gerade nicht möglich.'};$('#updTxt').textContent=map[art]||t;const w=$('#wVer');if(w)w.textContent=map[art]||t};
-window.appWieder=()=>{lastAct=Date.now()};
+window.appWieder=()=>{lastAct=Date.now();if(sync.code)syncNow()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
 dueCheck();
-render();offerBriefing();diaryAuto();renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
+render();offerBriefing();diaryAuto();renderSync();if(sync.code)setTimeout(syncNow,1500);renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
 if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
 }

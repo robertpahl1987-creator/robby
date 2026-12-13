@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fotoCallback;
     private Uri kameraUri;
     private static final String GEMINI = "https://generativelanguage.googleapis.com/";
+    private static final String SUPABASE = "https://qoatkmjobrlnqadsfmhs.supabase.co/rest/v1/robby_";
     private WebView web;
     private TextToSpeech tts;
     private boolean ttsBereit = false;
@@ -196,6 +197,37 @@ public class MainActivity extends Activity {
                     c.setRequestProperty("x-goog-api-key", schluessel);
                     c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                     if (body != null && !body.isEmpty() && "POST".equals(methode)) {
+                        c.setDoOutput(true);
+                        try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
+                    }
+                    status = c.getResponseCode();
+                    InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                    if (in != null) try (BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"))) {
+                        StringBuilder sb = new StringBuilder(); String z;
+                        while ((z = r.readLine()) != null) sb.append(z).append('\n');
+                        text = sb.toString();
+                    }
+                } catch (Exception e) { status = 0; }
+                finally { if (c != null) c.disconnect(); }
+                antworten(id, status, text);
+            }).start();
+        }
+
+        /** Anfrage an Robbys Gedächtnis-Datenbank (Supabase). Kopfzeilen als JSON. */
+        @JavascriptInterface
+        public void http2(String id, String methode, String url, String kopf, String body) {
+            new Thread(() -> {
+                int status = 0; String text = "";
+                if (url == null || !url.startsWith(SUPABASE)) { antworten(id, 0, ""); return; }
+                HttpURLConnection c = null;
+                try {
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(15000); c.setReadTimeout(60000);
+                    c.setRequestMethod(methode);
+                    JSONObject h = new JSONObject(kopf == null || kopf.isEmpty() ? "{}" : kopf);
+                    java.util.Iterator<String> it = h.keys();
+                    while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.getString(k)); }
+                    if (body != null && !body.isEmpty() && !"GET".equals(methode)) {
                         c.setDoOutput(true);
                         try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
                     }
