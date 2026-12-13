@@ -516,6 +516,8 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
         <label class="sw"><input type="checkbox" id="optSearch"> <span>Im Internet suchen (Google-Suche)<small>Für aktuelle Infos mit Quellen. Kann Gratis-Limits schneller verbrauchen.</small></span></label>
         <label class="sw"><input type="checkbox" id="optSelf"> <span>Selbstständig dazulernen<small>Während die App offen ist und du nichts tust, recherchiert Robby alle paar Minuten (höchstens 8-mal pro Sitzung).</small></span></label>
         <label class="sw"><input type="checkbox" id="optWarn"> <span>⚠️ Wetter-Warnungen<small>Robby prüft alle 3 Stunden das Wetter an deinem Ort und warnt vor Glätte, Sturm, Gewitter, Schnee, Starkregen und Hitze.</small></span></label>
+        <label class="sw"><input type="checkbox" id="optSound"> <span>🔔 Robbys Geräusche<small>Piepen, Lachen, Staunen und Klänge bei Knöpfen und Level-Aufstiegen.</small></span></label>
+        <label class="sw"><input type="checkbox" id="optMusic"> <span>🎵 Hintergrundmusik<small>Leise Musik, die zur Tageszeit passt (sag auch einfach „Musik an“).</small></span></label>
         <label class="sw"><input type="checkbox" id="optSpeak"> <span>Antworten automatisch vorlesen</span></label>
       </div>
       <div class="box" id="updBox" hidden>
@@ -553,7 +555,7 @@ const log=$('#log'),q=$('#q'),send=$('#send'),fig=$('#robby'),say=$('#say');
 const APP=window.AndroidApp||null;
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const cfg=Object.assign({key:'',model:'',imgModel:'',name:'',ort:'Berlin',warn:true,search:true,self:true,speak:false},ls.get('robby-cfg',{}));
+const cfg=Object.assign({key:'',model:'',imgModel:'',name:'',ort:'Berlin',warn:true,sound:true,music:false,search:true,self:true,speak:false},ls.get('robby-cfg',{}));
 const saveCfg=()=>ls.set('robby-cfg',cfg);
 
 const chips=[
@@ -667,7 +669,7 @@ function flash(text){say.textContent='💡 Gelernt: '+(text.length>90?text.slice
 function learn(text,src){
   text=String(text).replace(/\s+/g,' ').replace(/\*\*/g,'').trim().slice(0,300);if(text.length<4)return false;
   if(facts.some(f=>f.text.toLowerCase()===text.toLowerCase()))return false;
-  const nid=Date.now().toString(36)+Math.random().toString(36).slice(2,6);facts.unshift({id:nid,text,src,ts:Date.now()});if(typeof markDirty==='function')markDirty(nid);
+  const nid=Date.now().toString(36)+Math.random().toString(36).slice(2,6);facts.unshift({id:nid,text,src,ts:Date.now()});sfx('lernen');if(typeof markDirty==='function')markDirty(nid);
   if(facts.length>1000)facts.length=1000;
   ls.set('robby-wissen',facts);renderMem();flash(text);return true;
 }
@@ -717,7 +719,7 @@ Programmieren: Wenn die Person Code möchte, bist du ein erfahrener Programmiere
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
 Was du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Fotos erkennen (Produkt + wo kaufen), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
-Aktionen: Möchte die Person eine dieser Ansichten oder Funktionen, schreibe am Ende genau eine Zeile "#AKTION: briefing" bzw. quiz:englisch, quiz:allgemein, quiz:berlin, quiz:wissen, spar, geburtstage, tagebuch, karten, kleiderschrank, gedaechtnis, erinnerungen, einstellungen, lernen, vorlesen, leise, tanzen, feiern.
+Aktionen: Möchte die Person eine dieser Ansichten oder Funktionen, schreibe am Ende genau eine Zeile "#AKTION: briefing" bzw. quiz:englisch, quiz:allgemein, quiz:berlin, quiz:wissen, spar, geburtstage, tagebuch, karten, kleiderschrank, gedaechtnis, erinnerungen, einstellungen, lernen, vorlesen, leise, tanzen, feiern, musik, musikaus.
 Outfit: Soll Robby etwas anziehen oder die Farbe wechseln, schreibe "#OUTFIT: <Teil oder Farbe>" (Teile: ${OUTFITS.map(o=>o.name+(level()<o.lvl?' (ab Level '+o.lvl+')':'')).join(', ')}; Farben: ${COLORS.map(c=>c.name).join(', ')}; "ohne" = alles ausziehen).
 Ausgaben: Erzählt die Person, dass sie etwas bezahlt hat (z. B. „20 € bei Rewe“), schreibe "#AUSGABE: Laden | Betrag | Kategorie" (Kategorien: ${KATS.join(', ')}).
 Fotos: Möchte die Person etwas mit einem Foto, sag ihr, sie soll unten auf 📷 tippen (für Bildbearbeitung vorher reinschreiben, was geändert werden soll).
@@ -776,7 +778,11 @@ const INTENTS=[
  [/^(\W*)(leise|nicht mehr vorlesen|vorlesen aus)\W*$/i,'leise'],
  [/^(\W*)(lern (etwas|was)( neues)?|bring dir (was|etwas) bei)\W*$/i,'lernen'],
  [/^(\W*)(tanz\w*|tanz mal|lass uns tanzen)\b.{0,20}$/i,'tanzen'],
- [/^(\W*)(feier\w*|party)\W*$/i,'feiern']];
+ [/^(\W*)(feier\w*|party)\W*$/i,'feiern'],
+ [/\b(musik an|mach musik|spiel musik|musik bitte)\b/i,'musik'],
+ [/\b(musik aus|keine musik|musik stopp)\b/i,'musikaus'],
+ [/\b(töne aus|geräusche aus)\b/i,'toeneaus'],
+ [/\b(töne an|geräusche an)\b/i,'toenean']];
 function quizKind(t){return /englisch|vokabel/i.test(t)?'englisch':/berlin|verkehr|bvg/i.test(t)?'berlin':/wissen|gelernt/i.test(t)?'wissen':'allgemein'}
 function doAction(a,t){a=String(a||'').toLowerCase().trim();const say2=s=>{bubble({role:'model',content:s})};
   if(a==='briefing')return briefing(),true;
@@ -794,6 +800,10 @@ function doAction(a,t){a=String(a||'').toLowerCase().trim();const say2=s=>{bubbl
   if(a==='leise'){cfg.speak=false;saveCfg();stopSpeak();say2('🔇 Okay, ich bin leise.');return true}
   if(a==='tanzen'){say2('🕺 Juhu, ich tanze!');tanzen(6000);if(typeof musicOn==='function')musicOn(true);return true}
   if(a==='feiern'){say2('🎉 Party!');feiern();return true}
+  if(a==='musik'){musicOn(true);say2('🎵 Musik läuft! Sag „Musik aus“, wenn du Ruhe willst.');return true}
+  if(a==='musikaus'){musicOn(false);say2('🔇 Musik ist aus.');return true}
+  if(a==='toeneaus'){cfg.sound=false;saveCfg();say2('🔕 Okay, keine Geräusche mehr.');return true}
+  if(a==='toenean'){cfg.sound=true;saveCfg();sfx('beep');say2('🔔 Geräusche sind wieder an.');return true}
   if(a==='lernen'){say2('📚 Ich recherchiere etwas Neues …');selfLearn(true);return true}
   return false}
 function outfitTags(t){const m=t.match(/#OUTFIT:\s*([^\n]+)/);if(!m)return;const v=m[1].toLowerCase();let ch=false;
@@ -806,14 +816,14 @@ function ausgabeTags(t){[...t.matchAll(/#AUSGABE:\s*([^|\n]+)\|\s*([\d.,]+)\s*(?
 async function ask(text){
   text=text.trim();const ph=photo;if((!text&&!ph)||busy)return;lastAct=Date.now();
   if(!cfg.key){openPanel('welcome');return}
-  if(!ph&&text.length<80){const it=INTENTS.find(([re])=>re.test(text));if(it){const um={role:'user',content:text,ts:Date.now()};hist.push(um);bubble(um);saveHist();q.value='';if(doAction(it[1]==='quiz'?'quiz:'+quizKind(text):it[1],text))return}}
+  if(!ph&&text.length<80){const it=INTENTS.find(([re])=>re.test(text));if(it){const um={role:'user',content:text,ts:Date.now()};hist.push(um);bubble(um);saveHist();q.value='';sfx('senden');if(doAction(it[1]==='quiz'?'quiz:'+quizKind(text):it[1],text))return}}
   if(ph&&ph.mode==='auto'){photo=null;ph.mode=await photoRoute(ph,text);photo=ph}
   if(ph&&ph.mode==='edit')return editImage(text,ph);
   if(ph&&ph.mode==='bon')return processBon(ph,text);
   if(ph&&ph.mode==='tr'){const lang=text.trim()||'Deutsch';text='Übersetze den Text auf dem Foto ins '+lang.replace(/^(auf|ins|in)\s+/i,'');ph.task=TR_TASK(lang)}
   if(!text)text=(ph&&ph.q)||PHOTO_Q;
   busy=true;send.disabled=true;q.value='';q.style.height='';clearPhoto();
-  const um={role:'user',content:(ph?'📷 ':'')+text,ts:Date.now()};if(ph)um.img=ph.thumb;hist.push(um);bubble(um);saveHist();
+  sfx('senden');const um={role:'user',content:(ph?'📷 ':'')+text,ts:Date.now()};if(ph)um.img=ph.thumb;hist.push(um);bubble(um);saveHist();
   const wait=bubble({role:'model',content:cfg.search?'🔎 Ich denke nach und schaue nach …':'Ich denke nach …'});
   mood(cfg.search?'searching':'thinking');say.textContent=pick(['Hmm, lass mich überlegen …','Moment, ich schau mal nach …','Gute Frage! Einen Augenblick …']);
   const contents=hist.slice(-14).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}));
@@ -830,10 +840,10 @@ async function ask(text){
   wait.remove();
   if(r.error&&fp){const am={role:'model',content:'Hier sind die Live-Daten. (Gemini war gerade nicht erreichbar.)',q:text,fahrplan:fp};hist.push(am);saveHist();bubble(am);mood('');}
   else if(r.error&&wx){const am={role:'model',content:'Hier ist das Wetter für '+wx.ort+'. (Gemini war gerade nicht erreichbar, deshalb nur die Daten.)',q:text,wetter:wx};hist.push(am);saveHist();bubble(am);mood('');}
-  else if(r.error){bubble({role:'model',content:r.error});hist.pop();saveHist();mood('');say.textContent='Ups!';}
+  else if(r.error){bubble({role:'model',content:r.error});hist.pop();saveHist();mood('');say.textContent='Ups!';sfx('fehler')}
   else{
     const am={role:'model',content:clean(r.text)||'…',q:text,sources:wx||fp?[]:r.sources,sugg:wx||fp?'':r.sugg,produkt:produkt(r.text)};if(wx)am.wetter=wx;if(fp)am.fahrplan=fp;
-    hist.push(am);saveHist();bubble(am);
+    hist.push(am);saveHist();bubble(am);sfx('antwort');
     mood('happy');say.textContent=r.searchFailed?'Die Internetsuche war gerade gesperrt – ich habe aus meinem Wissen geantwortet.':pick(['Hoffe, das hilft dir!','Noch eine Frage? Immer her damit!','Gern geschehen! 😊']);
     memos(r.text).slice(0,2).forEach(m=>learn(m,'gespraech'));
     reminderTags(r.text);gebTags(r.text);outfitTags(r.text);ausgabeTags(r.text);{const ac=r.text.match(/#AKTION:\s*([\w:]+)/);if(ac)setTimeout(()=>doAction(ac[1],text),600)}face(stimmung(r.text)||'froh');
@@ -865,7 +875,7 @@ function renderRems(){
     const b=document.createElement('button');b.type='button';b.textContent='✕';b.title='Löschen';b.setAttribute('aria-label','Löschen');b.dataset.id=r.id;li.append(s,b);ul.append(li)});
 }
 function dueCheck(){let ch=false;const now=Date.now();rems.forEach(r=>{if(!r.fired&&r.at<=now){r.fired=true;ch=true;
-    if(!APP){bubble({role:'model',content:'⏰ Erinnerung: '+r.text});try{if('Notification' in window&&Notification.permission==='granted')new Notification('🤖 Robby erinnert dich',{body:r.text,icon:'icon-512.png'})}catch(e){}if(cfg.speak)speak('Erinnerung: '+r.text)}}});
+    if(!APP){sfx('erinnerung');bubble({role:'model',content:'⏰ Erinnerung: '+r.text});try{if('Notification' in window&&Notification.permission==='granted')new Notification('🤖 Robby erinnert dich',{body:r.text,icon:'icon-512.png'})}catch(e){}if(cfg.speak)speak('Erinnerung: '+r.text)}}});
   const old=rems.length;rems=rems.filter(r=>r.at>now-3*864e5);if(ch||old!==rems.length){saveRems();renderRems()}}
 setInterval(dueCheck,20000);
 $('#remList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)delReminder(b.dataset.id)});
@@ -923,7 +933,7 @@ const BROWS={traurig:['M112 78 q18 -2 34 8','M174 86 q16 -10 34 -8'],ueberrascht
 let faceT=0;
 function face(f){f=String(f||'normal').toLowerCase().replace('ü','ue');if(!MOUTH[f])f='normal';
   $('#mouth').setAttribute('d',MOUTH[f]);const b=BROWS[f];$('#brows').setAttribute('opacity',b?1:0);if(b){$('#browL').setAttribute('d',b[0]);$('#browR').setAttribute('d',b[1])}
-  if(f==='ueberrascht')anim('wow',2200);if(f==='lachen')anim('love',2200);
+  if(f==='ueberrascht'){anim('wow',2200);sfx('wow')}if(f==='lachen'){anim('love',2200);sfx('laugh')}
   clearTimeout(faceT);if(f!=='normal')faceT=setTimeout(()=>face('normal'),7000)}
 let animT={};
 function anim(n,ms){fig.classList.add(n);clearTimeout(animT[n]);animT[n]=setTimeout(()=>fig.classList.remove(n),ms||2500)}
@@ -932,7 +942,7 @@ function confetti(){const g=document.getElementById('confetti');if(!g)return;g.i
     r.setAttribute('class','cf');r.style.setProperty('--dx',(Math.random()*80-40)+'px');r.style.setProperty('--r',(Math.random()*720-360)+'deg');r.style.animationDelay=(Math.random()*.8)+'s';g.append(r)}
   setTimeout(()=>{g.innerHTML=''},3800)}
 function feiern(){anim('party',2600);confetti();if(typeof sfx==='function')sfx('fanfare')}
-function tanzen(ms){anim('dance',ms||4000)}
+function tanzen(ms){anim('dance',ms||4000);if(cfg.music)musicOn(true,'musik_party')}
 let idleT=0;function wakeUp(){const h=new Date().getHours();if(!(h>=22||h<5))fig.classList.remove('sleepy');clearTimeout(idleT);idleT=setTimeout(()=>{if(!busy&&!speaking)fig.classList.add('sleepy')},5*60e3)}
 ['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,wakeUp,{passive:true}));
 const stimmung=t=>{const m=t.match(/#STIMMUNG:\s*(\S+)/);return m?m[1]:''};
@@ -1228,6 +1238,20 @@ function codeStart(){closePanels();q.value='';q.placeholder='Was soll ich progra
   const d=bubble({role:'model',content:'💻 Programmier-Modus! Beschreib mir, was ich bauen soll. Webseiten und Spiele kann ich dir direkt mit ▶ Starten zeigen. Ein paar Ideen:'});
   const a=document.createElement('div');a.className='act';CODE_IDEEN.forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent='• '+x.split(',')[0].slice(0,60);b.addEventListener('click',()=>ask(x));a.append(b)});a.style.display='grid';d.append(a)}
 
+/* ===== Sound und Musik ===== */
+const SFXC={};
+function sfx(n){if(!cfg.sound)return;try{let a=SFXC[n];if(!a){a=SFXC[n]=new Audio('sounds/'+n+'.mp3');a.volume=.5}a.currentTime=0;const p=a.play();if(p)p.catch(()=>{})}catch(e){}}
+let music=null,musicTrack='';
+function pickTrack(){if(fig.classList.contains('dance')||fig.classList.contains('party'))return 'musik_party';const h=new Date().getHours();return h>=18||h<6?'musik_abend':'musik_werkstatt'}
+function musicOn(on,track){cfg.music=!!on;saveCfg();const c=$('#optMusic');if(c)c.checked=cfg.music;
+  if(!on){if(music){music.pause()}return}
+  const tr=track||pickTrack();
+  if(!music||musicTrack!==tr){if(music)music.pause();music=new Audio('sounds/'+tr+'.mp3');music.loop=true;music.volume=.22;musicTrack=tr}
+  const p=music.play();if(p)p.catch(()=>{})}
+function duck(d){if(music)music.volume=d?.06:.22}
+document.addEventListener('visibilitychange',()=>{if(!music)return;if(document.hidden)music.pause();else if(cfg.music){const p=music.play();if(p)p.catch(()=>{})}});
+document.addEventListener('click',function first(){if(cfg.music)musicOn(true)},{once:true});
+
 /* ===== Mehr-Menü ===== */
 const TILES=[];
 function addTile(icon,title,sub,fn){TILES.push({icon,title,sub,fn});renderTiles()}
@@ -1443,14 +1467,14 @@ setInterval(()=>{if(cfg.self&&cfg.key&&!busy&&document.visibilityState==='visibl
 
 /* ===== Sprache ===== */
 let speaking=false;
-window.ttsFertig=()=>{speaking=false;mood('')};
+window.ttsFertig=()=>{speaking=false;mood('');duck(false)};
 function speak(text){
-  text=text.slice(0,3500);speaking=true;mood('talking');
+  text=text.slice(0,3500);speaking=true;mood('talking');duck(true);
   if(APP&&APP.sprechen){const r=APP.sprechen(text,'de',1.0,'r'+Date.now());if(r!=='ok'){speaking=false;mood('')}return}
   if(!('speechSynthesis' in window)){speaking=false;mood('');return}
   speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';
   const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang));if(v)u.voice=v;
-  u.onend=u.onerror=()=>{speaking=false;mood('')};speechSynthesis.speak(u);
+  u.onend=u.onerror=()=>{speaking=false;mood('');duck(false)};speechSynthesis.speak(u);
 }
 function stopSpeak(){if(APP&&APP.stopp)APP.stopp();else if('speechSynthesis' in window)speechSynthesis.cancel();speaking=false;mood('')}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1468,7 +1492,7 @@ function closePanels(){let any=false;document.querySelectorAll('.panel').forEach
 window.zurueck=()=>closePanels();
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closePanels));
 function fillSettings(){
-  $('#optWarn').checked=cfg.warn;$('#key').value=cfg.key;$('#optName').value=cfg.name;$('#optOrt').value=cfg.ort;$('#optHalt').value=cfg.halt||'';$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
+  $('#optWarn').checked=cfg.warn;$('#optSound').checked=cfg.sound;$('#optMusic').checked=cfg.music;$('#key').value=cfg.key;$('#optName').value=cfg.name;$('#optOrt').value=cfg.ort;$('#optHalt').value=cfg.halt||'';$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
   const ml=ls.get('robby-models',{});const mt=Array.isArray(ml)?ml:(ml.text||[]);if(mt.length&&$('#model').options.length<2)fillModels(mt,ml.img||[]);
   if(APP&&APP.version){$('#updBox').hidden=false;$('#updTxt').textContent='Version '+APP.version()}
 }
@@ -1527,6 +1551,8 @@ $('#imgModel').addEventListener('change',e=>{cfg.imgModel=e.target.value;saveCfg
 $('#optName').addEventListener('change',e=>{cfg.name=e.target.value.trim().slice(0,40);saveCfg();touchState('profil')});
 $('#optOrt').addEventListener('change',e=>{cfg.ort=e.target.value.trim().slice(0,60)||'Berlin';saveCfg();touchState('profil');warnSetup()});
 $('#optHalt').addEventListener('change',e=>{cfg.halt=e.target.value.trim().slice(0,60);saveCfg();touchState('profil')});
+$('#optSound').addEventListener('change',e=>{cfg.sound=e.target.checked;saveCfg();sfx('klick')});
+$('#optMusic').addEventListener('change',e=>{musicOn(e.target.checked)});
 $('#optWarn').addEventListener('change',e=>{cfg.warn=e.target.checked;saveCfg();warnSetup()});
 $('#optSearch').addEventListener('change',e=>{cfg.search=e.target.checked;saveCfg()});
 $('#optSelf').addEventListener('change',e=>{cfg.self=e.target.checked;saveCfg()});

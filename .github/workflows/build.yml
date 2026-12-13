@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets
           cp index.html app/src/main/assets/index.html
+          for d in sounds abzeichen data; do if [ -d "$d" ]; then cp -r "$d" app/src/main/assets/; fi; done
 
       - name: SDK-Lizenzen akzeptieren
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
