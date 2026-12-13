@@ -34,6 +34,10 @@
             </intent-filter>
         </activity>
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <receiver android:name=".RobbyWidget" android:exported="true" android:label="Frag Robby">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/robby_widget" />
+        </receiver>
         <receiver android:name=".Erinnerungen" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

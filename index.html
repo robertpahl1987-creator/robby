@@ -755,6 +755,8 @@ $('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[
     setPhoto(big,thumb,wantEdit?'edit':'find')};
   img.onerror=()=>{URL.revokeObjectURL(url);say.textContent='Das Bild konnte ich nicht öffnen.'};img.src=url});
 $('#pDel').addEventListener('click',clearPhoto);
+window.appFoto=async src=>{try{const im=await loadImg(src);setPhoto(shrink(im,1600,.85),shrink(im,360,.7),'find')}catch(e){}};
+window.appAktion=a=>{closePanels();if(a==='tippen')q.focus()};
 const PRESETS=['Hintergrund entfernen (weiß)','Bild verbessern, schärfer und heller','Als Comic zeichnen','Als Ölgemälde','Lustigen Hut aufsetzen','Winterlandschaft daraus machen','In Schwarz-Weiß, edel'];
 $('#presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" data-p="${i}">${p}</button>`).join('');
 $('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ask(PRESETS[b.dataset.p])});

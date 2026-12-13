@@ -1,2 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="app_name">Robby</string></resources>
+<resources>
+    <string name="app_name">Robby</string>
+    <string name="widget_desc">Frag Robby direkt vom Startbildschirm – tippen, sprechen oder ein Foto schicken.</string>
+</resources>

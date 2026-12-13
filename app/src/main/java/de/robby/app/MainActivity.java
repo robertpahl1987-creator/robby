@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private boolean ttsBereit = false;
     private boolean seiteGeladen = false;
     private long letztesUpdateCheck = 0;
+    private String offeneAktion = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,6 +74,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String url) {
                 if (!seiteGeladen) { seiteGeladen = true; updatePruefen(false); }
+                aktionAusfuehren();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                 String u = req.getUrl().toString();
@@ -92,6 +94,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bruecke(), "AndroidApp");
         setContentView(web);
 
+        offeneAktion = getIntent() != null ? getIntent().getStringExtra("aktion") : null;
         Erinnerungen.allePlanen(this);
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl("file:///android_asset/index.html");
@@ -126,8 +129,48 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Foto (vom Widget) verkleinern und direkt an die Robby-Seite geben. */
+    private void fotoAnSeite(Uri u) {
+        new Thread(() -> {
+            try {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                try (InputStream in = getContentResolver().openInputStream(u)) { android.graphics.BitmapFactory.decodeStream(in, null, o); }
+                int s = 1; while (Math.max(o.outWidth, o.outHeight) / s > 3200) s *= 2;
+                o = new android.graphics.BitmapFactory.Options(); o.inSampleSize = s;
+                android.graphics.Bitmap b;
+                try (InputStream in = getContentResolver().openInputStream(u)) { b = android.graphics.BitmapFactory.decodeStream(in, null, o); }
+                if (b == null) return;
+                float f = Math.min(1f, 1600f / Math.max(b.getWidth(), b.getHeight()));
+                if (f < 1f) b = android.graphics.Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * f), Math.round(b.getHeight() * f), true);
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, bo);
+                String d = "data:image/jpeg;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
+                js("window.appFoto && appFoto(" + JSONObject.quote(d) + ")");
+            } catch (Exception e) { }
+        }).start();
+    }
+
     private void kameraAufraeumen() {
         if (kameraUri != null) { try { getContentResolver().delete(kameraUri, null, null); } catch (Exception e) {} kameraUri = null; }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        offeneAktion = intent.getStringExtra("aktion");
+        if (seiteGeladen) aktionAusfuehren();
+    }
+
+    /** Aktion vom Widget: Mikrofon direkt starten, Foto-Auswahl öffnen oder Eingabefeld fokussieren. */
+    private void aktionAusfuehren() {
+        String a = offeneAktion;
+        offeneAktion = null;
+        if (a == null) return;
+        if (a.equals("mic")) new Bruecke().zuhoeren();
+        else if (a.equals("foto")) { if (fotoCallback != null) { fotoCallback.onReceiveValue(null); fotoCallback = null; } fotoWaehlen(); }
+        else js("window.appAktion && appAktion('tippen')");
     }
 
     private void oeffnenExtern(String u) {
@@ -265,6 +308,7 @@ public class MainActivity extends Activity {
                 else if (kameraUri != null) { ergebnis = new Uri[]{ kameraUri }; kameraUri = null; }
             } else kameraAufraeumen();
             if (fotoCallback != null) { fotoCallback.onReceiveValue(ergebnis); fotoCallback = null; }
+            else if (ergebnis != null) fotoAnSeite(ergebnis[0]);   // Foto kam vom Widget
             return;
         }
         if (req != SPRACHE) return;
