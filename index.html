@@ -163,6 +163,9 @@ a{color:var(--teal);font-weight:700}
 .wx .src2{display:block;font-size:11px;padding:0 12px 8px;opacity:.85}
 .wx .src2 a{color:#fff}
 .warnbar{margin:0 0 4px;background:#ffb703;color:#1b1b2f;border:2px solid #1b1b2f;border-radius:16px;padding:10px 14px;font-weight:700;white-space:pre-wrap;align-self:stretch}
+.talkbar{display:flex;align-items:center;gap:10px;margin:8px 12px 0;padding:8px 8px 8px 14px;border-radius:16px;background:#2fbf71;color:#fff;font-weight:700}
+.talkbar span{flex:1}.talkbar.hoert{background:#ff4f5e;animation:hp 1.2s infinite}@keyframes hp{50%{filter:brightness(1.15)}}
+#talk[aria-pressed=true]{background:#2fbf71;color:#fff}
 .hsugg{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 0}
 .hsugg button{flex:none;border:2px solid var(--ink);background:var(--soft);border-radius:99px;padding:6px 12px;font-weight:700;font-size:14px;min-height:40px}
 .dict{margin-top:10px;border:2px solid var(--ink);border-radius:16px;background:var(--card);padding:10px 12px;white-space:normal}
@@ -372,12 +375,14 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
   </div>
   <div id="log" aria-live="polite"></div>
   <div class="chips" id="chips"></div>
+  <div class="talkbar" id="talkBar" hidden><span id="talkTxt">📞 Gesprächsmodus – sprich einfach los …</span><button type="button" class="btn dark" id="talkEnd">Auflegen</button></div>
   <div class="hsugg" id="hsugg" hidden></div>
   <div class="photo" id="photo" hidden><img id="pImg" alt="Gewähltes Foto"><span id="pTxt">Foto bereit</span><div class="mode" id="modes"></div><button type="button" class="icon" id="pDel" title="Foto entfernen">✕</button><div class="presets" id="presets" hidden></div></div>
   <form id="f">
     <button type="button" class="icon" id="cam" title="Foto machen oder auswählen">📷</button>
     <input type="file" id="file" accept="image/*" hidden>
     <button type="button" class="icon" id="mic" title="Frage sprechen" hidden>🎤</button>
+    <button type="button" class="icon" id="talk" title="Gesprächsmodus (freihändig)" hidden>📞</button>
     <textarea id="q" rows="1" placeholder="Frag Robby – oder schick ein Foto 📷" aria-label="Deine Frage"></textarea>
     <button id="send">Fragen</button>
   </form>
@@ -751,7 +756,7 @@ Programmieren: Wenn die Person Code möchte, bist du ein erfahrener Programmiere
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
 Dein Befinden (Haustier-Modus): Energie ${pet.e}/100, Laune ${pet.l}/100, Wissenshunger ${pet.h}/100 – lass das manchmal charmant einfließen (z. B. „Mmh, lecker Wissen!“), aber nicht in jeder Antwort.\nWas du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Offline-Haltestellenliste und Offline-Wörterbuch Deutsch↔Englisch, Handy-Kalender (Termine lesen, nur in der App), Fotos erkennen (Produkt + wo kaufen), 3D-Druck-Doktor (Foto vom Druck → Fehler und Lösung), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
-Aktionen: Möchte die Person eine dieser Ansichten oder Funktionen, schreibe am Ende genau eine Zeile "#AKTION: briefing" bzw. quiz:englisch, quiz:allgemein, quiz:berlin, quiz:wissen, spar, geburtstage, tagebuch, karten, kleiderschrank, gedaechtnis, erinnerungen, einstellungen, lernen, vorlesen, leise, tanzen, feiern, musik, musikaus, abzeichen.
+Aktionen: Möchte die Person eine dieser Ansichten oder Funktionen, schreibe am Ende genau eine Zeile "#AKTION: briefing" bzw. quiz:englisch, quiz:allgemein, quiz:berlin, quiz:wissen, spar, geburtstage, tagebuch, karten, kleiderschrank, gedaechtnis, erinnerungen, einstellungen, lernen, vorlesen, leise, tanzen, feiern, musik, musikaus, abzeichen, gespraech.
 Outfit: Soll Robby etwas anziehen oder die Farbe wechseln, schreibe "#OUTFIT: <Teil oder Farbe>" (Teile: ${OUTFITS.map(o=>o.name+(level()<o.lvl?' (ab Level '+o.lvl+')':'')).join(', ')}; Farben: ${COLORS.map(c=>c.name).join(', ')}; "ohne" = alles ausziehen).
 Ausgaben: Erzählt die Person, dass sie etwas bezahlt hat (z. B. „20 € bei Rewe“), schreibe "#AUSGABE: Laden | Betrag | Kategorie" (Kategorien: ${KATS.join(', ')}).
 Fotos: Möchte die Person etwas mit einem Foto, sag ihr, sie soll unten auf 📷 tippen (für Bildbearbeitung vorher reinschreiben, was geändert werden soll).
@@ -820,6 +825,7 @@ const INTENTS=[
  [/^(\W*)(tanz\w*|tanz mal|lass uns tanzen)\b.{0,20}$/i,'tanzen'],
  [/^(\W*)(feier\w*|party)\W*$/i,'feiern'],
  [/\b(abzeichen|erfolge|medaillen|auszeichnungen|trophäen)\b/i,'abzeichen'],
+ [/\b(gesprächsmodus|lass uns (reden|quatschen)|freihändig|telefonmodus|ruf mich an)\b/i,'gespraech'],
  [/\b(musik an|mach musik|spiel musik|musik bitte)\b/i,'musik'],
  [/\b(musik aus|keine musik|musik stopp)\b/i,'musikaus'],
  [/\b(töne aus|geräusche aus)\b/i,'toeneaus'],
@@ -841,6 +847,7 @@ function doAction(a,t){a=String(a||'').toLowerCase().trim();const say2=s=>{bubbl
   if(a==='leise'){cfg.speak=false;saveCfg();stopSpeak();say2('🔇 Okay, ich bin leise.');return true}
   if(a==='tanzen'){say2('🕺 Juhu, ich tanze!');tanzen(6000);if(typeof musicOn==='function')musicOn(true);return true}
   if(a==='feiern'){say2('🎉 Party!');feiern();return true}
+  if(a==='gespraech'){talkStart();return true}
   if(a==='abzeichen'){say2('🏅 Deine Abzeichen:');openPanel('badgePanel');renderBadges();return true}
   if(a==='musik'){musicOn(true);say2('🎵 Musik läuft! Sag „Musik aus“, wenn du Ruhe willst.');return true}
   if(a==='musikaus'){musicOn(false);say2('🔇 Musik ist aus.');return true}
@@ -859,7 +866,7 @@ async function ask(text){
   text=text.trim();const ph=photo;if((!text&&!ph)||busy)return;lastAct=Date.now();
   if(!cfg.key){openPanel('welcome');return}
   feed('frage');{const h=new Date().getHours();stat('fragen');if(h<5)stat('nacht');else if(h<6)stat('frueh')}
-  if(!ph&&text.length<80){const it=INTENTS.find(([re])=>re.test(text));if(it){const um={role:'user',content:text,ts:Date.now()};hist.push(um);bubble(um);saveHist();q.value='';sfx('senden');if(doAction(it[1]==='quiz'?'quiz:'+quizKind(text):it[1],text))return}}
+  if(!ph&&text.length<80){const it=INTENTS.find(([re])=>re.test(text));if(it){const um={role:'user',content:text,ts:Date.now()};hist.push(um);bubble(um);saveHist();q.value='';sfx('senden');if(doAction(it[1]==='quiz'?'quiz:'+quizKind(text):it[1],text)){if(talk.on&&!['briefing','gespraech'].includes(it[1]))talkAfter('Erledigt!');return}}}
   if(ph){stat('fotos');feed('foto')}
   if(ph&&ph.mode==='auto'){photo=null;ph.mode=await photoRoute(ph,text);photo=ph}
   if(ph&&ph.mode==='edit')return editImage(text,ph);
@@ -891,14 +898,14 @@ async function ask(text){
   if(r.error&&fp){const am={role:'model',content:'Hier sind die Live-Daten. (Gemini war gerade nicht erreichbar.)',q:text,fahrplan:fp};hist.push(am);saveHist();bubble(am);mood('');}
   else if(r.error&&wx){const am={role:'model',content:'Hier ist das Wetter für '+wx.ort+'. (Gemini war gerade nicht erreichbar, deshalb nur die Daten.)',q:text,wetter:wx};hist.push(am);saveHist();bubble(am);mood('');}
   else if(r.error&&dk){const am={role:'model',content:'Gemini ist gerade nicht erreichbar – hier aus meinem Offline-Wörterbuch:',q:text,dict:dk};hist.push(am);saveHist();bubble(am);mood('')}
-  else if(r.error){bubble({role:'model',content:r.error});hist.pop();saveHist();mood('');say.textContent='Ups!';sfx('fehler')}
+  else if(r.error){if(talk.on)talkAfter(r.error);bubble({role:'model',content:r.error});hist.pop();saveHist();mood('');say.textContent='Ups!';sfx('fehler')}
   else{
     const am={role:'model',content:clean(r.text)||'…',q:text,sources:wx||fp?[]:r.sources,sugg:wx||fp?'':r.sugg,produkt:produkt(r.text)};if(wx)am.wetter=wx;if(fp)am.fahrplan=fp;if(dk)am.dict=dk;
     hist.push(am);saveHist();bubble(am);sfx('antwort');if(/```/.test(am.content))stat('code');if(wx)stat('wetter');if(fp)stat('fahrplan');
     mood('happy');say.textContent=r.searchFailed?'Die Internetsuche war gerade gesperrt – ich habe aus meinem Wissen geantwortet.':pick(['Hoffe, das hilft dir!','Noch eine Frage? Immer her damit!','Gern geschehen! 😊']);
     memos(r.text).slice(0,2).forEach(m=>learn(m,'gespraech'));
     reminderTags(r.text);gebTags(r.text);outfitTags(r.text);ausgabeTags(r.text);{const ac=r.text.match(/#AKTION:\s*([\w:]+)/);if(ac)setTimeout(()=>doAction(ac[1],text),600)}face(stimmung(r.text)||'froh');
-    if(cfg.speak)speak(am.content);
+    if(talk.on)talkAfter(am.content);else if(cfg.speak)speak(am.content);
   }
   busy=false;send.disabled=false;lastAct=Date.now();setTimeout(()=>{if(!busy&&!speaking)mood('')},1800);
 }
@@ -956,7 +963,7 @@ Zum Schluss ein motivierender Satz.`;
   const wx=await wetter(cfg.ort);
   const r=await gemini([{role:'user',parts:[{text:prompt+(wx?'\n\nNutze für das Wetter genau diese Daten:\n'+wxText(wx):'')}]}],systemText(),true);wait.remove();
   if(r.error){bubble({role:'model',content:r.error});hist.pop();mood('');say.textContent='Ups!'}
-  else{const am={role:'model',content:clean(r.text),q:'Briefing',sources:r.sources,sugg:r.sugg};if(wx)am.wetter=wx;hist.push(am);bubble(am);mood('happy');say.textContent='Dein Briefing ist da! ☀️';if(cfg.speak)speak(am.content)}
+  else{const am={role:'model',content:clean(r.text),q:'Briefing',sources:r.sources,sugg:r.sugg};if(wx)am.wetter=wx;hist.push(am);bubble(am);mood('happy');say.textContent='Dein Briefing ist da! ☀️';if(talk.on)talkAfter(am.content);else if(cfg.speak)speak(am.content)}
   saveHist();busy=false;send.disabled=false;lastAct=Date.now();setTimeout(()=>{if(!busy&&!speaking)mood('')},1800);
 }
 function offerBriefing(){
@@ -1624,21 +1631,46 @@ setInterval(()=>{if(cfg.self&&cfg.key&&!busy&&document.visibilityState==='visibl
 
 /* ===== Sprache ===== */
 let speaking=false;
-window.ttsFertig=()=>{speaking=false;mood('');duck(false)};
-function speak(text){
+let speakDone=null;
+function spokeEnd(){const f=speakDone;speakDone=null;if(f)setTimeout(f,350)}
+window.ttsFertig=()=>{speaking=false;mood('');duck(false);spokeEnd()};
+function speak(text,done){
+  speakDone=done||null;
   text=text.slice(0,3500);speaking=true;mood('talking');duck(true);
-  if(APP&&APP.sprechen){const r=APP.sprechen(text,'de',1.0,'r'+Date.now());if(r!=='ok'){speaking=false;mood('')}return}
-  if(!('speechSynthesis' in window)){speaking=false;mood('');return}
+  if(APP&&APP.sprechen){const r=APP.sprechen(text,'de',1.0,'r'+Date.now());if(r!=='ok'){speaking=false;mood('');spokeEnd()}return}
+  if(!('speechSynthesis' in window)){speaking=false;mood('');spokeEnd();return}
   speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';
   const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang));if(v)u.voice=v;
-  u.onend=u.onerror=()=>{speaking=false;mood('');duck(false)};speechSynthesis.speak(u);
+  u.onend=u.onerror=()=>{speaking=false;mood('');duck(false);spokeEnd()};speechSynthesis.speak(u);
 }
-function stopSpeak(){if(APP&&APP.stopp)APP.stopp();else if('speechSynthesis' in window)speechSynthesis.cancel();speaking=false;mood('')}
+function stopSpeak(){speakDone=null;if(APP&&APP.stopp)APP.stopp();else if('speechSynthesis' in window)speechSynthesis.cancel();speaking=false;mood('')}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if((APP&&APP.zuhoeren)||SR)$('#mic').hidden=false;
+if((APP&&APP.zuhoeren)||SR){$('#mic').hidden=false;$('#talk').hidden=false}
 window.voskTeil=t=>{q.value=String(t);say.textContent='🎤 '+String(t).slice(-60)};
 window.voskStatus=s=>{if(s==='lade')say.textContent='🎤 Sprich jetzt – ich höre offline zu …';if(s==='fehler')say.textContent='Offline-Spracherkennung hat nicht geklappt.'};
-window.spracheErgebnis=t=>{if(t){q.value=(q.value?q.value+' ':'')+t;q.focus()}say.textContent=t?'Verstanden!':'Ich hab nichts gehört.';mood('')};
+/* ===== Gesprächsmodus ===== */
+const talk={on:false,leer:0};
+const ENDRE=/^\W*(stopp?|ende|beenden|auflegen|tschüss|tschau|ciao|danke,? das (war'?s|wars)|das war'?s|gesprächsmodus aus)\W*$/i;
+function spokenText(s){return String(s).replace(/```[\s\S]*?(```|$)/g,' (Den Code habe ich dir in den Chat geschrieben.) ').replace(/https?:\/\/\S+/g,'').replace(/[•#*_>]/g,'').replace(/\n+/g,'. ').slice(0,700)}
+function talkStart(){if(talk.on)return;if(!cfg.key){openPanel('welcome');return}talk.on=true;talk.leer=0;$('#talkBar').hidden=false;$('#talk').setAttribute('aria-pressed','true');
+  feed('gespraech');stopSpeak();if(music)duck(true);say.textContent='📞 Ich bin ganz Ohr!';speak('Ich höre dir zu'+(cfg.name?', '+cfg.name:'')+'.',talkListen)}
+function talkStop(msg){if(!talk.on)return;talk.on=false;$('#talkBar').hidden=true;$('#talkBar').classList.remove('hoert');$('#talk').setAttribute('aria-pressed','false');
+  if(APP&&APP.zuhoerenStopp)APP.zuhoerenStopp();if(webRec)try{webRec.abort()}catch(e){}duck(false);if(msg){say.textContent=msg;speak(msg)}}
+let webRec=null;
+function talkListen(){if(!talk.on||busy)return;$('#talkBar').classList.add('hoert');$('#talkTxt').textContent='🎙 Ich höre zu …';mood('thinking');
+  if(APP){if(APP.zuhoerenStill&&navigator.onLine!==false&&!cfg.micOffline)APP.zuhoerenStill();else if(APP.zuhoerenOffline&&APP.offlineSprache&&APP.offlineSprache())APP.zuhoerenOffline();else if(APP.zuhoerenStill)APP.zuhoerenStill();else APP.zuhoeren();return}
+  if(!SR){talkStop('Dein Browser kann leider nicht zuhören. Probier es in der Robby-App oder in Chrome.');return}
+  try{webRec=new SR();webRec.lang='de-DE';webRec.interimResults=true;let fin='';
+    webRec.onresult=e=>{let s='';for(const r of e.results){s+=r[0].transcript;if(r.isFinal)fin=s}$('#talkTxt').textContent='🎙 '+s};
+    webRec.onend=()=>{webRec=null;spracheErgebnis(fin)};webRec.onerror=()=>{};webRec.start()}catch(e){spracheErgebnis('')}}
+function talkHeard(t){$('#talkBar').classList.remove('hoert');
+  if(!t){talk.leer++;if(talk.leer>=3){talkStop('Ich lege jetzt auf. Tipp auf 📞, wenn du wieder reden willst!');return}$('#talkTxt').textContent='🤔 Ich hab nichts gehört …';setTimeout(talkListen,700);return}
+  talk.leer=0;if(ENDRE.test(t)){talkStop('Tschüss'+(cfg.name?', '+cfg.name:'')+'! War schön mit dir zu reden.');return}
+  $('#talkTxt').textContent='💭 '+t;q.value='';ask(t)}
+function talkAfter(text){if(!talk.on)return;$('#talkTxt').textContent='🗣 Robby spricht …';if(text)speak(spokenText(text),talkListen);else setTimeout(talkListen,800)}
+$('#talk').addEventListener('click',()=>talk.on?talkStop():talkStart());
+$('#talkEnd').addEventListener('click',()=>talkStop());
+window.spracheErgebnis=t=>{if(talk.on){mood('');talkHeard(String(t||'').trim());return}if(t){q.value=(q.value?q.value+' ':'')+t;q.focus()}say.textContent=t?'Verstanden!':'Ich hab nichts gehört.';mood('')};
 $('#mic').addEventListener('click',()=>{
   say.textContent='Ich höre zu …';mood('thinking');
   if(APP&&APP.zuhoeren){if(APP.zuhoerenOffline&&APP.offlineSprache&&APP.offlineSprache()&&(cfg.micOffline||navigator.onLine===false)){say.textContent='🎤 Ich höre zu (offline) …';APP.zuhoerenOffline()}else APP.zuhoeren();return}

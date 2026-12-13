@@ -289,7 +289,11 @@ public class MainActivity extends Activity {
         public boolean offlineSprache() { return OfflineSprache.vorhanden(MainActivity.this); }
 
         @JavascriptInterface
-        public void zuhoerenStopp() { OfflineSprache.stoppen(); }
+        public void zuhoerenStopp() { OfflineSprache.stoppen(); runOnUiThread(MainActivity.this::stillStopp); }
+
+        /** Zuhören ohne Google-Fenster (für den Gesprächsmodus). */
+        @JavascriptInterface
+        public void zuhoerenStill() { runOnUiThread(MainActivity.this::stillZuhoeren); }
 
         @JavascriptInterface
         public void stopp() { if (tts != null) tts.stop(); }
@@ -472,7 +476,54 @@ public class MainActivity extends Activity {
         });
     }
 
+    private android.speech.SpeechRecognizer still;
+    private boolean stillWartet = false;
+
+    private void stillZuhoeren() {
+        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) { offlineZuhoeren(); return; }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            stillWartet = true;
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, MIKRO);
+            return;
+        }
+        stillStopp();
+        still = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+        still.setRecognitionListener(new android.speech.RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle b) {}
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float v) {}
+            @Override public void onBufferReceived(byte[] b) {}
+            @Override public void onEndOfSpeech() {}
+            @Override public void onEvent(int t, Bundle b) {}
+            @Override public void onError(int fehler) {
+                stillStopp();
+                js("window.spracheErgebnis && spracheErgebnis('')");
+            }
+            @Override public void onPartialResults(Bundle b) {
+                ArrayList<String> l = b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                if (l != null && !l.isEmpty()) js("window.voskTeil && voskTeil(" + JSONObject.quote(l.get(0)) + ")");
+            }
+            @Override public void onResults(Bundle b) {
+                ArrayList<String> l = b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                stillStopp();
+                js("window.spracheErgebnis && spracheErgebnis(" + JSONObject.quote(l != null && !l.isEmpty() ? l.get(0) : "") + ")");
+            }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE");
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+        try { still.startListening(i); } catch (Exception e) { stillStopp(); offlineZuhoeren(); }
+    }
+
+    private void stillStopp() {
+        if (still != null) { try { still.cancel(); still.destroy(); } catch (Exception e) { } still = null; }
+    }
+
     private void mikroErgebnis(boolean ok) {
+        if (ok && stillWartet) { stillWartet = false; stillZuhoeren(); return; }
+        stillWartet = false;
         if (ok) offlineZuhoeren();
         else js("window.spracheErgebnis && spracheErgebnis('')");
     }
@@ -538,6 +589,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         OfflineSprache.stoppen();
+        stillStopp();
         if (tts != null) { tts.stop(); tts.shutdown(); }
         super.onDestroy();
     }
