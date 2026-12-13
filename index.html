@@ -346,6 +346,21 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
     </div>
   </div>
 
+  <!-- Geburtstage -->
+  <div class="panel" id="gebPanel" hidden>
+    <div class="top"><h2>🎂 Geburtstage</h2><button class="icon" data-close>Zurück</button></div>
+    <div class="body">
+      <form class="box" id="gbForm"><h3>Neuer Geburtstag</h3>
+        <input class="in" id="gbName" placeholder="Name" aria-label="Name">
+        <div class="row"><input class="in" id="gbDat" placeholder="TT.MM. oder TT.MM.JJJJ" inputmode="numeric" style="flex:1" aria-label="Geburtstag"></div>
+        <input class="in" id="gbInfo" placeholder="Interessen / Notiz (für Geschenkideen)" aria-label="Interessen">
+        <button class="btn dark">Speichern</button><p id="gbMsg" style="margin:0"></p>
+      </form>
+      <p style="font-size:14px;opacity:.8" id="gbHint"></p>
+      <ul class="list" id="gbList"></ul>
+    </div>
+  </div>
+
   <!-- Quiz -->
   <div class="panel" id="quizPanel" hidden>
     <div class="top"><h2>🎯 Quiz mit Robby</h2><button class="icon" data-close>Zurück</button></div>
@@ -565,7 +580,7 @@ const knownText=()=>facts.slice(0,100).map(f=>'- '+f.text).join('\n');
 let hist=ls.get('robby-chat',[]);
 const saveHist=()=>{const h=hist.slice(-40);let n=0;for(let i=h.length-1;i>=0;i--)if(h[i].img&&++n>8)h[i]=Object.assign({},h[i],{img:undefined});ls.set('robby-chat',h)};
 function mood(m){fig.classList.remove('thinking','talking','happy','searching');if(m)fig.classList.add(m)}
-const clean=t=>t.replace(/^\s*#(PRODUKT|ERINNERUNG|STIMMUNG):.*$/gm,'').split('#MERKE:')[0].replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ').trim();
+const clean=t=>t.replace(/^\s*#(PRODUKT|ERINNERUNG|STIMMUNG|GEBURTSTAG):.*$/gm,'').split('#MERKE:')[0].replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ').trim();
 const produkt=t=>{const m=t.match(/#PRODUKT:\s*([^\n]+)/);return m?m[1].trim().slice(0,80):''};
 const memos=t=>[...t.matchAll(/#MERKE:\s*([^\n]+)/g)].map(m=>m[1].trim());
 function bubble(m){
@@ -599,6 +614,7 @@ function systemText(){
 Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätze oder eine kurze Liste mit "• "). Verwende kein Markdown (keine Sternchen, keine #-Überschriften). Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Live-Fahrplandaten (BVG/VBB) und Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
+Geburtstage: Nennt die Person einen Geburtstag (z. B. „Christin hat am 5.3. Geburtstag“), bestätige kurz und schreibe am Ende "#GEBURTSTAG: Name | TT.MM.JJJJ" (Jahr weglassen, wenn unbekannt: "TT.MM."). Bekannte Geburtstage: ${getGeb().map(g=>g.name+' '+g.tag+'.'+g.monat+'.'+(g.jahr||'')).join(', ')||'keine'}.
 Schreibe als allerletzte Zeile "#STIMMUNG: froh" oder lachen, traurig, ueberrascht, nachdenklich – passend zu deiner Antwort.`+(k?`\n\nDas hast du schon gelernt (nutze es, wenn es passt):\n${k}`:'');
 }
 
@@ -648,7 +664,7 @@ async function ask(text){
     hist.push(am);saveHist();bubble(am);
     mood('happy');say.textContent=r.searchFailed?'Die Internetsuche war gerade gesperrt – ich habe aus meinem Wissen geantwortet.':pick(['Hoffe, das hilft dir!','Noch eine Frage? Immer her damit!','Gern geschehen! 😊']);
     memos(r.text).slice(0,2).forEach(m=>learn(m,'gespraech'));
-    reminderTags(r.text);face(stimmung(r.text)||'froh');
+    reminderTags(r.text);gebTags(r.text);face(stimmung(r.text)||'froh');
     if(cfg.speak)speak(am.content);
   }
   busy=false;send.disabled=false;lastAct=Date.now();setTimeout(()=>{if(!busy&&!speaking)mood('')},1800);
@@ -693,12 +709,14 @@ async function briefing(){
   const um={role:'user',content:'☀️ Mein Briefing, bitte!'};hist.push(um);bubble(um);
   const wait=bubble({role:'model',content:'☀️ Ich stelle dein Briefing zusammen …'});mood('searching');say.textContent='Ich lese schnell die Zeitung …';
   const h=new Date().getHours(),gruss=h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
+  const gb=getGeb().map(g=>Object.assign({},g,nextGeb(g))).filter(g=>g.tage<=7).map(g=>g.name+(g.tage===0?' HEUTE':' in '+g.tage+' Tagen')).join(', ');
   const tr=rems.filter(r=>new Date(r.at).toDateString()===today()&&r.at>Date.now()).map(r=>'- '+new Date(r.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr: '+r.text).join('\n');
   const prompt=`Erstelle ein kurzes, freundliches Briefing für heute. Nutze die Google-Suche für aktuelle Infos. Aufbau (jede Zeile mit Emoji, kein Markdown):
 Begrüßung: "${gruss}${cfg.name?', '+cfg.name:''}!" plus ein netter Satz.
 🌦 Wetter heute und morgen in ${cfg.ort||'Berlin'} (Temperaturen, Regen, was anziehen).
 📰 Die 3 wichtigsten Nachrichten aus Deutschland heute, je ein Satz.
 ⏰ Termine/Erinnerungen heute: ${tr?'\n'+tr:'keine'}.
+🎂 Geburtstage diese Woche: ${gb||'keine'}.
 💡 Ein Tipp des Tages.
 Zum Schluss ein motivierender Satz.`;
   const wx=await wetter(cfg.ort);
@@ -960,6 +978,34 @@ $('#spForm').addEventListener('submit',e=>{e.preventDefault();const b=parseFloat
   const d=$('#spD').value||new Date().toISOString().slice(0,10);setBons(getBons().concat({id:'b'+Date.now().toString(36),laden:$('#spL').value.trim().slice(0,60)||'Einkauf',datum:d,summe:Math.round(b*100)/100,pos:[],kat:$('#spK').value}));
   $('#spL').value='';$('#spB').value='';renderSpar()});
 
+/* ===== Geburtstage ===== */
+const getGeb=()=>ls.get('robby-geburtstage',[]);
+function setGeb(a){ls.set('robby-geburtstage',a);syncSoon();planGeb()}
+function nextGeb(g){const n=new Date();n.setHours(0,0,0,0);let d=new Date(n.getFullYear(),g.monat-1,g.tag);if(d<n)d=new Date(n.getFullYear()+1,g.monat-1,g.tag);
+  return {d,tage:Math.round((d-n)/864e5),alter:g.jahr?d.getFullYear()-g.jahr:null}}
+function parseDat(s){const m=String(s).trim().match(/^(\d{1,2})\.(\d{1,2})\.?(\d{4})?$/);if(!m)return null;const tag=+m[1],monat=+m[2],jahr=m[3]?+m[3]:null;
+  if(monat<1||monat>12||tag<1||tag>31||(jahr&&(jahr<1900||jahr>new Date().getFullYear())))return null;return {tag,monat,jahr}}
+function addGeb(name,dat,info){name=String(name).trim().slice(0,40);const p=parseDat(dat);if(!name||!p)return false;
+  const list=getGeb().filter(g=>g.name.toLowerCase()!==name.toLowerCase());list.push(Object.assign({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,info:String(info||'').slice(0,200)},p));setGeb(list);return true}
+function hashNum(s){let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))%9e8;return h}
+function planGeb(){if(!(APP&&APP.erinnerung))return;getGeb().forEach(g=>{const n=nextGeb(g);const base=hashNum(g.id)*10+n.d.getFullYear()%10;
+  const vor=new Date(n.d);vor.setDate(vor.getDate()-3);vor.setHours(9,0,0,0);const am=new Date(n.d);am.setHours(8,0,0,0);
+  if(vor>Date.now())APP.erinnerung(String(9e9+base*2),String(vor.getTime()),'🎁 In 3 Tagen hat '+g.name+' Geburtstag'+(n.alter?' (wird '+n.alter+')':'')+' – schon ein Geschenk?');
+  if(am>Date.now())APP.erinnerung(String(9e9+base*2+1),String(am.getTime()),'🎂 Heute hat '+g.name+' Geburtstag'+(n.alter?' und wird '+n.alter:'')+'! Gratulieren nicht vergessen.')})}
+function renderGeb(){const ul=$('#gbList');ul.innerHTML='';$('#gbHint').textContent=APP?'Robby erinnert dich 3 Tage vorher und am Tag selbst.':'Erinnerungen per Benachrichtigung gibt es in der Android-App. Hier zeigt Robby anstehende Geburtstage im Chat.';
+  const l=getGeb().map(g=>Object.assign({},g,nextGeb(g))).sort((a,b)=>a.tage-b.tage);
+  if(!l.length){const li=document.createElement('li');li.className='empty';li.textContent='Noch keine Geburtstage. Tipp: Sag einfach im Chat „Christin hat am 5.3. Geburtstag“.';ul.append(li);return}
+  l.forEach(g=>{const li=document.createElement('li');const s=document.createElement('span');const em=document.createElement('em');
+    em.textContent=(g.tage===0?'🎉 Heute!':g.tage===1?'Morgen':'in '+g.tage+' Tagen')+' · '+String(g.tag).padStart(2,'0')+'.'+String(g.monat).padStart(2,'0')+'.'+(g.alter?' · wird '+g.alter:'');
+    s.append(em,document.createTextNode('🎂 '+g.name+(g.info?' – '+g.info:'')));
+    const gi=document.createElement('button');gi.type='button';gi.textContent='🎁';gi.title='Geschenkideen';gi.setAttribute('aria-label','Geschenkideen für '+g.name);gi.addEventListener('click',()=>{closePanels();ask('Schlag mir 5 Geschenkideen für '+g.name+' vor'+(g.alter?' ('+g.alter+' Jahre)':'')+(g.info?', Interessen: '+g.info:'')+'. Mit ungefährem Preis und wo man es in Berlin oder online bekommt.')});
+    const x=document.createElement('button');x.type='button';x.textContent='✕';x.title='Löschen';x.setAttribute('aria-label','Löschen');x.addEventListener('click',()=>{setGeb(getGeb().filter(y=>y.id!==g.id));const d=ls.get('robby-geburtstage-del',[]);d.push(g.id);ls.set('robby-geburtstage-del',d);renderGeb()});
+    li.append(s,gi,x);ul.append(li)})}
+function gebTags(t){[...t.matchAll(/#GEBURTSTAG:\s*([^|\n]+)\|\s*([\d.]+)/g)].forEach(m=>{if(addGeb(m[1],m[2].replace(/\.$/,'.'),''))say.textContent='🎂 Geburtstag von '+m[1].trim()+' gemerkt!'})}
+function gebHinweis(){const k='robby-geb-hint-'+today();if(ls.get(k,false))return;const l=getGeb().map(g=>Object.assign({},g,nextGeb(g))).filter(g=>g.tage<=3).sort((a,b)=>a.tage-b.tage);
+  if(!l.length)return;ls.set(k,true);bubble({role:'model',content:l.map(g=>g.tage===0?'🎉 Heute hat '+g.name+' Geburtstag'+(g.alter?' und wird '+g.alter:'')+'!':'🎂 In '+g.tage+' Tag'+(g.tage>1?'en':'')+' hat '+g.name+' Geburtstag.').join('\n')+'\nTipp: Unter ☰ → Geburtstage gibt es 🎁 Geschenkideen.'})}
+$('#gbForm').addEventListener('submit',e=>{e.preventDefault();if(addGeb($('#gbName').value,$('#gbDat').value,$('#gbInfo').value)){$('#gbName').value='';$('#gbDat').value='';$('#gbInfo').value='';$('#gbMsg').textContent='✓ Gespeichert.';renderGeb()}else $('#gbMsg').textContent='Bitte Name und Datum wie 05.03. oder 05.03.1990 eingeben.'});
+
 /* ===== Mehr-Menü ===== */
 const TILES=[];
 function addTile(icon,title,sub,fn){TILES.push({icon,title,sub,fn});renderTiles()}
@@ -969,6 +1015,7 @@ $('#wOut').addEventListener('click',e=>{const b=e.target.closest('button[data-id
 $('#wCol').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b){look.color=b.dataset.id;ls.set('robby-look',look);touchState('look');applyLook();renderWardrobe()}});
 $('#tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)TILES[b.dataset.i].fn()});
 $('#more').addEventListener('click',()=>openPanel('morePanel'));
+addTile('🎂','Geburtstage','Erinnern und Geschenkideen',()=>{openPanel('gebPanel');renderGeb()});
 addTile('💶','Spar-Wächter','Kassenbons und Haushaltsbuch',()=>{openPanel('sparPanel');spMonth=new Date();spMonth.setDate(1);renderSpar()});
 addTile('☀️','Briefing','Wetter, Nachrichten, Termine',briefing);
 addTile('📇','Wissenskarten','Alles, was Robby weiß',cardsOpen);
@@ -1268,7 +1315,7 @@ window.appWieder=()=>{lastAct=Date.now();if(sync.code)syncNow()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
 dueCheck();
-render();offerBriefing();diaryAuto();setTimeout(warnSetup,800);renderSync();if(sync.code)setTimeout(syncNow,1500);renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
+render();offerBriefing();gebHinweis();planGeb();diaryAuto();setTimeout(warnSetup,800);renderSync();if(sync.code)setTimeout(syncNow,1500);renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
 if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
 }
