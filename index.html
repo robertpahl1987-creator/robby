@@ -136,6 +136,13 @@ a{color:var(--teal);font-weight:700}
 .fp .leg{padding:6px 12px;font-size:14px;border-top:1px solid #0001;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .fp .jt{padding:8px 12px;font-weight:800;background:#f6f6f6;border-top:2px solid #0002}
 .fp .src2{display:block;font-size:11px;padding:6px 12px;color:#555}
+.code{display:block;margin:8px 0;border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:#14162b;color:#e8ecff;white-space:normal}
+.code .cbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 6px 4px 12px;background:#262a4d;font-size:13px}
+.code .cbar b{flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:70px;color:#7ff6ef;font-family:ui-monospace,Menlo,Consolas,monospace}
+.code .cbar button{border:0;border-radius:8px;background:#ffd23f;color:#1b1b2f;font-weight:700;font-size:13px;padding:6px 10px;min-height:34px}
+.code pre{margin:0;padding:10px 12px;overflow:auto;max-height:420px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;tab-size:2}
+.code .k{color:#ff9ad5}.code .s{color:#b5f28a}.code .c{color:#8a93c4;font-style:italic}.code .n{color:#ffc66d}
+#prevPanel iframe{width:100%;flex:1;border:0;background:#fff}
 .shop{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;white-space:normal}
 .shop b{width:100%;font-size:13px}
 .shop a{font-size:14px;background:#ffd23f;color:#1b1b2f;border:2px solid #1b1b2f;border-radius:99px;padding:5px 12px;text-decoration:none}
@@ -361,6 +368,12 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
     </div>
   </div>
 
+  <!-- Code-Vorschau -->
+  <div class="panel" id="prevPanel" hidden>
+    <div class="top"><h2>▶ Vorschau</h2><button class="icon" id="prevReload" title="Neu starten">🔄</button><button class="icon" data-close>Zurück</button></div>
+    <iframe id="prevFrame" title="Code-Vorschau" sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock"></iframe>
+  </div>
+
   <!-- Quiz -->
   <div class="panel" id="quizPanel" hidden>
     <div class="top"><h2>🎯 Quiz mit Robby</h2><button class="icon" data-close>Zurück</button></div>
@@ -462,6 +475,7 @@ const saveCfg=()=>ls.set('robby-cfg',cfg);
 
 const chips=[
  ['📷 Was ist das?','#foto'],
+ ['💻 Programmieren','#code'],
  ['🎨 Bild bearbeiten','#edit'],
  ['🗣 Übersetzen','#tr'],
  ['🧾 Kassenbon','#bon'],
@@ -523,7 +537,7 @@ function fillModels(list,img){
 async function gemini(contents,system,search){
   if(!cfg.key)return {error:'Ich brauche zuerst deinen Gemini-Schlüssel. Tippe auf ⚙️.'};
   if(!cfg.model){const r=await loadModels();if(r.error)return r;fillModels(r.list,r.img);if(!cfg.model)return {error:'Kein passendes Gemini-Modell gefunden.'}}
-  const body={systemInstruction:{parts:[{text:system}]},contents,generationConfig:{temperature:.7,maxOutputTokens:6000}};
+  const body={systemInstruction:{parts:[{text:system}]},contents,generationConfig:{temperature:.7,maxOutputTokens:/```|programm|code|skript|script|html|python|javascript|webseite|spiel|app\b/i.test(JSON.stringify(contents).slice(-3000))?32000:6000}};
   if(search)body.tools=[{google_search:{}}];
   let r=await http('POST',API+cfg.model+':generateContent',JSON.stringify(body));
   let searchFailed=false;
@@ -580,14 +594,18 @@ const knownText=()=>facts.slice(0,100).map(f=>'- '+f.text).join('\n');
 let hist=ls.get('robby-chat',[]);
 const saveHist=()=>{const h=hist.slice(-40);let n=0;for(let i=h.length-1;i>=0;i--)if(h[i].img&&++n>8)h[i]=Object.assign({},h[i],{img:undefined});ls.set('robby-chat',h)};
 function mood(m){fig.classList.remove('thinking','talking','happy','searching');if(m)fig.classList.add(m)}
-const clean=t=>t.replace(/^\s*#(PRODUKT|ERINNERUNG|STIMMUNG|GEBURTSTAG):.*$/gm,'').split('#MERKE:')[0].replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ').trim();
+const cleanTxt=t=>t.replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ');
+const clean=t=>{t=t.replace(/^\s*#(PRODUKT|ERINNERUNG|STIMMUNG|GEBURTSTAG):.*$/gm,'');const i=t.search(/^#MERKE:/m);if(i>=0)t=t.slice(0,i);
+  return t.split(/(```[\s\S]*?(?:```|$))/).map((p,k)=>k%2?p:cleanTxt(p)).join('').trim()};
 const produkt=t=>{const m=t.match(/#PRODUKT:\s*([^\n]+)/);return m?m[1].trim().slice(0,80):''};
 const memos=t=>[...t.matchAll(/#MERKE:\s*([^\n]+)/g)].map(m=>m[1].trim());
 function bubble(m){
   const d=document.createElement('div');d.className='msg '+(m.role==='user'?'me':'bot');
   if(m.role!=='user'){const w=document.createElement('span');w.className='who';w.textContent='Robby';d.append(w)}
   if(m.img&&/^data:image\/(jpeg|png|webp);base64,/.test(m.img)){const im=document.createElement('img');im.className='pic';im.src=m.img;im.alt='Dein Foto';d.append(im)}
-  const t=document.createElement('span');t.className='txt';t.textContent=m.content;d.append(t);
+  const t=document.createElement('span');t.className='txt';
+  if(/```/.test(m.content||'')){String(m.content).split(/(```[\s\S]*?(?:```|$))/).forEach((p,k)=>{if(!p)return;if(k%2===0){t.append(document.createTextNode(p.replace(/^\n+|\n+$/g,'')))}else{t.append(codeBox(p))}})}
+  else t.textContent=m.content;d.append(t);
   if(m.out&&/^data:image\/(jpeg|png|webp);base64,/.test(m.out)){const im=document.createElement('img');im.className='pic';im.style.maxWidth='100%';im.src=m.out;im.alt='Bearbeitetes Bild';d.insertBefore(im,t);
     const a=document.createElement('div');a.className='act';a.innerHTML='<button type="button" data-a="save">💾 Speichern</button><button type="button" data-a="again">✏️ Weiter bearbeiten</button>';a.dataset.out=m.outId||'';d.append(a);d._out=m.out}
   if(m.wetter&&m.wetter.cur)d.append(wxCard(m.wetter));
@@ -611,7 +629,8 @@ function isoNow(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.get
 function systemText(){
   const k=knownText();const now=new Date().toLocaleString('de-DE',{dateStyle:'full',timeStyle:'short'});
   return `Du bist Robby, ein freundlicher, witziger kleiner Roboter-Helfer in einer App. Du sprichst Deutsch und duzt die Person${cfg.name?' (sie heißt '+cfg.name+')':''}. Heute ist ${now}.
-Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätze oder eine kurze Liste mit "• "). Verwende kein Markdown (keine Sternchen, keine #-Überschriften). Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Live-Fahrplandaten (BVG/VBB) und Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
+Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätze oder eine kurze Liste mit "• "). Verwende kein Markdown (keine Sternchen, keine #-Überschriften) – AUSSER für Code.
+Programmieren: Wenn die Person Code möchte, bist du ein erfahrener Programmierer. Schreibe vollständigen, lauffähigen Code in einem Codeblock mit Sprachangabe (\`\`\`html, \`\`\`python, \`\`\`javascript …), keine Platzhalter wie "…". Webseiten, Spiele und Tools baust du als EINE eigenständige HTML-Datei (CSS und JavaScript eingebettet, keine externen Bilder), schön gestaltet, fürs Handy bedienbar, mit hochwertiger, detailreicher Grafik (Canvas/SVG). Erkläre vorher in 1–2 Sätzen, was der Code macht, und danach kurz, wie man ihn benutzt. Bei Änderungswünschen gib wieder den kompletten Code aus. Die Längenbegrenzung gilt für Code nicht. Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Live-Fahrplandaten (BVG/VBB) und Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
 Geburtstage: Nennt die Person einen Geburtstag (z. B. „Christin hat am 5.3. Geburtstag“), bestätige kurz und schreibe am Ende "#GEBURTSTAG: Name | TT.MM.JJJJ" (Jahr weglassen, wenn unbekannt: "TT.MM."). Bekannte Geburtstage: ${getGeb().map(g=>g.name+' '+g.tag+'.'+g.monat+'.'+(g.jahr||'')).join(', ')||'keine'}.
@@ -1006,6 +1025,45 @@ function gebHinweis(){const k='robby-geb-hint-'+today();if(ls.get(k,false))retur
   if(!l.length)return;ls.set(k,true);bubble({role:'model',content:l.map(g=>g.tage===0?'🎉 Heute hat '+g.name+' Geburtstag'+(g.alter?' und wird '+g.alter:'')+'!':'🎂 In '+g.tage+' Tag'+(g.tage>1?'en':'')+' hat '+g.name+' Geburtstag.').join('\n')+'\nTipp: Unter ☰ → Geburtstage gibt es 🎁 Geschenkideen.'})}
 $('#gbForm').addEventListener('submit',e=>{e.preventDefault();if(addGeb($('#gbName').value,$('#gbDat').value,$('#gbInfo').value)){$('#gbName').value='';$('#gbDat').value='';$('#gbInfo').value='';$('#gbMsg').textContent='✓ Gespeichert.';renderGeb()}else $('#gbMsg').textContent='Bitte Name und Datum wie 05.03. oder 05.03.1990 eingeben.'});
 
+/* ===== Programmieren: Code-Kästen ===== */
+const LANGNAME={html:'HTML',js:'JavaScript',javascript:'JavaScript',css:'CSS',py:'Python',python:'Python',java:'Java',kotlin:'Kotlin',json:'JSON',sql:'SQL',bash:'Bash',sh:'Bash',c:'C',cpp:'C++',cs:'C#',csharp:'C#',php:'PHP',ts:'TypeScript',typescript:'TypeScript',xml:'XML',svg:'SVG',lua:'Lua',go:'Go',rust:'Rust',gdscript:'GDScript',arduino:'Arduino',yaml:'YAML',md:'Markdown',powershell:'PowerShell',bat:'Batch',vb:'VBA'};
+const EXT={html:'html',javascript:'js',js:'js',css:'css',python:'py',py:'py',java:'java',kotlin:'kt',json:'json',sql:'sql',bash:'sh',sh:'sh',c:'c',cpp:'cpp',cs:'cs',csharp:'cs',php:'php',ts:'ts',typescript:'ts',xml:'xml',svg:'svg',lua:'lua',go:'go',rust:'rs',gdscript:'gd',arduino:'ino',yaml:'yml',md:'md',powershell:'ps1',bat:'bat',vb:'bas'};
+function highlight(pre,code,lang){
+  const kw=/\b(function|return|if|else|for|while|const|let|var|class|def|import|from|export|new|true|false|null|None|True|False|public|private|static|void|int|float|string|bool|async|await|try|catch|except|elif|in|of|switch|case|break|continue|lambda|print|this|self|extends|include|using|namespace|struct|fn|pub|mut|then|end|local)\b/;
+  const re=/(\/\/[^\n]*|#(?!include)[^\n]*|\/\*[\s\S]*?\*\/|\x3c!--[\s\S]*?-->)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`[^`]*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)/g;
+  const cmt=lang==='html'||lang==='css'||lang==='json'?/^(\/\*|\x3c!--)/:/^(\/\/|#|\/\*|\x3c!--)/;
+  let last=0,m;if(code.length>60000){pre.textContent=code;return}
+  while((m=re.exec(code))){if(m.index>last)pre.append(code.slice(last,m.index));const s=document.createElement('span');
+    if(m[1]&&cmt.test(m[1])){s.className='c';s.textContent=m[1]}else if(m[1]){pre.append(m[1]);last=re.lastIndex;continue}
+    else if(m[2]){s.className='s';s.textContent=m[2]}else if(m[3]){s.className='n';s.textContent=m[3]}else if(kw.test(m[4])){s.className='k';s.textContent=m[4]}else{pre.append(m[4]);last=re.lastIndex;continue}
+    pre.append(s);last=re.lastIndex}
+  if(last<code.length)pre.append(code.slice(last));
+}
+function codeBox(block){
+  const m=block.match(/^```([\w+#.-]*)[^\n]*\n?([\s\S]*?)(?:```)?$/);const lang=(m&&m[1]||'').toLowerCase();const code=(m?m[2]:block).replace(/\n$/,'');
+  const box=document.createElement('div');box.className='code';const bar=document.createElement('div');bar.className='cbar';
+  const l=document.createElement('b');l.textContent=(LANGNAME[lang]||lang||'Code')+' · '+code.split('\n').length+' Zeilen';bar.append(l);
+  const mk=(txt,fn,ti)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;if(ti){b.title=ti;b.setAttribute('aria-label',ti)}b.addEventListener('click',e=>{e.stopPropagation();fn(b)});bar.append(b)};
+  const runnable=['html','svg','javascript','js'].includes(lang)||(!lang&&/^\s*<(!doctype|html|svg)/i.test(code));
+  if(runnable)mk('▶ Start',()=>preview(code,lang),'Code starten');
+  mk('📋',async b=>{b.textContent=(await copy(code))?'✓':'✗'},'Code kopieren');
+  mk('💾',()=>saveFile('robby_code_'+new Date().toISOString().slice(0,10)+'.'+(EXT[lang]||(runnable?'html':'txt')),code),'Als Datei speichern');
+  const pre=document.createElement('pre');highlight(pre,code,lang);box.append(bar,pre);return box;
+}
+let lastPrev='';
+function preview(code,lang){
+  let doc=code;if(lang==='javascript'||lang==='js')doc='<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:15px system-ui;margin:12px"><pre id="out" style="white-space:pre-wrap"></pre>\x3cscript>const o=document.getElementById("out");const w=(...a)=>o.textContent+=a.map(x=>typeof x==="object"?JSON.stringify(x,null,2):String(x)).join(" ")+"\\n";console.log=w;console.error=(...a)=>w("❌",...a);window.onerror=(m)=>w("❌ Fehler:",m);<\/script>\x3cscript>'+code.replace(/<\/script/gi,'<\\/script')+'<\/script>';
+  else if(lang==='svg'&&!/<html/i.test(code))doc='<!DOCTYPE html><body style="margin:0;display:grid;place-items:center;min-height:100vh">'+code;
+  lastPrev=doc;openPanel('prevPanel');$('#prevFrame').srcdoc=doc;}
+$('#prevReload').addEventListener('click',()=>{$('#prevFrame').srcdoc='';setTimeout(()=>{$('#prevFrame').srcdoc=lastPrev},50)});
+function saveFile(name,text){
+  if(APP&&APP.dateiSpeichern){say.textContent=APP.dateiSpeichern(name,text)?'💾 Gespeichert in Downloads › Robby: '+name:'Speichern hat nicht geklappt.';return}
+  const u=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);say.textContent='💾 '+name+' wird heruntergeladen.';}
+const CODE_IDEEN=['Programmiere mir ein Snake-Spiel als HTML-Datei, schön bunt und fürs Handy steuerbar.','Schreib mir eine Webseite für mein Aquarium mit Wasserwerte-Tabelle.','Schreib ein Python-Skript, das alle Fotos in einem Ordner nach Datum sortiert.','Erklär mir, wie eine for-Schleife in JavaScript funktioniert, mit Beispiel.','Bau mir einen Stoppuhr-Timer als HTML-Seite mit großen Knöpfen.'];
+function codeStart(){closePanels();q.value='';q.placeholder='Was soll ich programmieren?';q.focus();say.textContent='💻 Was soll ich programmieren? Z. B. ein Spiel, eine Webseite, ein Skript …';
+  const d=bubble({role:'model',content:'💻 Programmier-Modus! Beschreib mir, was ich bauen soll. Webseiten und Spiele kann ich dir direkt mit ▶ Starten zeigen. Ein paar Ideen:'});
+  const a=document.createElement('div');a.className='act';CODE_IDEEN.forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent='• '+x.split(',')[0].slice(0,60);b.addEventListener('click',()=>ask(x));a.append(b)});a.style.display='grid';d.append(a)}
+
 /* ===== Mehr-Menü ===== */
 const TILES=[];
 function addTile(icon,title,sub,fn){TILES.push({icon,title,sub,fn});renderTiles()}
@@ -1015,6 +1073,7 @@ $('#wOut').addEventListener('click',e=>{const b=e.target.closest('button[data-id
 $('#wCol').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b){look.color=b.dataset.id;ls.set('robby-look',look);touchState('look');applyLook();renderWardrobe()}});
 $('#tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)TILES[b.dataset.i].fn()});
 $('#more').addEventListener('click',()=>openPanel('morePanel'));
+addTile('💻','Programmieren','Robby schreibt Code für dich',codeStart);
 addTile('🎂','Geburtstage','Erinnern und Geschenkideen',()=>{openPanel('gebPanel');renderGeb()});
 addTile('💶','Spar-Wächter','Kassenbons und Haushaltsbuch',()=>{openPanel('sparPanel');spMonth=new Date();spMonth.setDate(1);renderSpar()});
 addTile('☀️','Briefing','Wetter, Nachrichten, Termine',briefing);
@@ -1264,7 +1323,7 @@ function updateDot(){$('#dot').classList.toggle('off',!cfg.key);$('#voice').setA
 $('#f').addEventListener('submit',e=>{e.preventDefault();ask(q.value)});
 q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask(q.value)}});
 q.addEventListener('input',()=>{q.style.height='auto';q.style.height=Math.min(q.scrollHeight,140)+'px'});
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#abfahrt'){if(cfg.halt)ask('Nächste Abfahrten ab '+cfg.halt);else{q.value='Nächste Abfahrten ab ';q.focus();say.textContent='Von welcher Haltestelle? Tipp: In ⚙️ kannst du deine Stamm-Haltestelle speichern.'}}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#code')codeStart();else if(c==='#abfahrt'){if(cfg.halt)ask('Nächste Abfahrten ab '+cfg.halt);else{q.value='Nächste Abfahrten ab ';q.focus();say.textContent='Von welcher Haltestelle? Tipp: In ⚙️ kannst du deine Stamm-Haltestelle speichern.'}}
   else if(c==='#brief')briefing();else if(c==='#quiz')quizStart();else if(c==='#rem'){openPanel('remPanel');renderRems()}else if(['#foto','#edit','#tr','#bon'].includes(c)){wantMode={'#foto':'find','#edit':'edit','#tr':'tr','#bon':'bon'}[c];$('#cam').click()}else ask(c)});
 $('#clear').addEventListener('click',()=>{stopSpeak();hist=[];saveHist();render();if(cfg.warn)warnShow();mood('happy');say.textContent=pick(['Neues Gespräch – was möchtest du wissen?','Ich bin bereit!'])});
 async function copy(t){if(APP&&APP.kopieren)return APP.kopieren(t);try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}

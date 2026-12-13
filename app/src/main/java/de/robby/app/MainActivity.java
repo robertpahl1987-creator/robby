@@ -354,6 +354,29 @@ public class MainActivity extends Activity {
             try { Erinnerungen.loeschen(MainActivity.this, Long.parseLong(id)); } catch (Exception e) { }
         }
 
+        /** Code-Datei in Downloads/Robby speichern. */
+        @JavascriptInterface
+        public boolean dateiSpeichern(String name, String text) {
+            try {
+                String sauber = name.replaceAll("[^A-Za-z0-9._-]", "_");
+                byte[] daten = text.getBytes("UTF-8");
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.Downloads.DISPLAY_NAME, sauber);
+                    cv.put(MediaStore.Downloads.MIME_TYPE, sauber.endsWith(".html") ? "text/html" : "text/plain");
+                    cv.put(MediaStore.Downloads.RELATIVE_PATH, "Download/Robby");
+                    Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (u == null) return false;
+                    try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(daten); }
+                } else {
+                    java.io.File f = new java.io.File(getExternalFilesDir(null), sauber);
+                    try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(daten); }
+                }
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Gespeichert: Downloads/Robby/" + sauber, Toast.LENGTH_SHORT).show());
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
         @JavascriptInterface
         public void oeffnen(String url) { if (url != null && url.startsWith("https://")) oeffnenExtern(url); }
 
