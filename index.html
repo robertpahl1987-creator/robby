@@ -47,6 +47,12 @@ a{color:var(--teal);font-weight:700}
 .thinking #pupils{transform:translate(4px,-7px)}
 .searching #pupils{animation:look 1.2s infinite alternate}
 @keyframes look{from{transform:translate(-6px,0)}to{transform:translate(6px,0)}}
+.sleepy .blink{animation:none;transform:scaleY(.45)}
+#brows{transition:opacity .3s}
+.sw2{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.sw2 button{border:2px solid var(--ink);background:var(--soft);border-radius:14px;min-height:64px;font-weight:700;font-size:14px;padding:6px}
+.sw2 button[aria-pressed=true]{background:var(--teal);color:#fff}
+.sw2 button:disabled{opacity:.5}
 .talking #mouth{animation:talk .22s infinite alternate;transform-origin:center;transform-box:fill-box}
 @keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
 .happy #arm{animation:wave .5s 3 alternate;transform-origin:262px 205px}
@@ -132,10 +138,11 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
 <div class="app">
 <section class="stage">
   <div class="bubble" id="say">Hallo! Ich bin Robby. Frag mich, was du willst!</div>
-  <svg id="robby" viewBox="0 0 320 340" role="img" aria-label="Robby, ein freundlicher Roboter">
+  <svg id="robby" viewBox="0 -34 320 374" role="img" aria-label="Robby, ein freundlicher Roboter">
     <defs>
       <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe9ee"/></linearGradient>
-      <linearGradient id="gTeal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22c3bb"/><stop offset="1" stop-color="#0b7f7a"/></linearGradient>
+      <linearGradient id="gTeal" x1="0" y1="0" x2="1" y2="1"><stop id="c1" offset="0" stop-color="#22c3bb"/><stop id="c2" offset="1" stop-color="#0b7f7a"/></linearGradient>
+      <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#e0a800"/></linearGradient>
       <radialGradient id="gScreen" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#2f3a66"/><stop offset="1" stop-color="#121633"/></radialGradient>
       <radialGradient id="gCheek" r=".5"><stop offset="0" stop-color="#ff7d8a" stop-opacity=".9"/><stop offset="1" stop-color="#ff7d8a" stop-opacity="0"/></radialGradient>
     </defs>
@@ -163,6 +170,9 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
       <ellipse cx="102" cy="146" rx="14" ry="8" fill="url(#gCheek)"/>
       <ellipse cx="218" cy="146" rx="14" ry="8" fill="url(#gCheek)"/>
       <path id="mouth" d="M142 146 q18 16 36 0 q-18 6 -36 0z" fill="#ff4f5e" stroke="#7ff6ef" stroke-width="3" stroke-linejoin="round"/>
+      <g id="brows" stroke="#7ff6ef" stroke-width="5" stroke-linecap="round" fill="none" opacity="0"><path id="browL" d="M110 82 q18 -8 36 0"/><path id="browR" d="M174 82 q18 -8 36 0"/></g>
+      <!-- Outfits -->
+      <g id="o-brille" class="outfit" hidden><circle cx="128" cy="112" r="27" fill="#ffffff22" stroke="#1b1b2f" stroke-width="6"/><circle cx="192" cy="112" r="27" fill="#ffffff22" stroke="#1b1b2f" stroke-width="6"/><path d="M155 110 h10" stroke="#1b1b2f" stroke-width="6"/><path d="M101 108 l-24 -6 M219 108 l24 -6" stroke="#1b1b2f" stroke-width="5"/></g>
       <!-- Hals -->
       <rect x="138" y="190" width="44" height="16" rx="5" fill="#9fb2bc" stroke="#1b1b2f" stroke-width="4"/>
       <!-- Körper -->
@@ -170,6 +180,8 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
       <rect x="116" y="222" width="88" height="54" rx="14" fill="url(#gTeal)" stroke="#1b1b2f" stroke-width="4"/>
       <text x="160" y="258" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="600" font-size="26" fill="#fff">R</text>
       <circle cx="104" cy="288" r="5" fill="#ff4f5e"/><circle cx="216" cy="288" r="5" fill="#ffd23f" stroke="#1b1b2f" stroke-width="2"/>
+      <g id="o-fliege" class="outfit" hidden><path d="M160 204 l-26 -14 v28z M160 204 l26 -14 v28z" fill="#ff4f5e" stroke="#1b1b2f" stroke-width="4" stroke-linejoin="round"/><circle cx="160" cy="204" r="7" fill="#c9303f" stroke="#1b1b2f" stroke-width="3"/></g>
+      <g id="o-schal" class="outfit" hidden><path d="M110 192 q50 22 100 0 l4 18 q-54 24 -108 0z" fill="#e63946" stroke="#1b1b2f" stroke-width="4" stroke-linejoin="round"/><path d="M188 204 l10 46 l-22 4 l-4 -44z" fill="#e63946" stroke="#1b1b2f" stroke-width="4" stroke-linejoin="round"/><path d="M128 199 l0 14 M146 203 l0 14 M164 204 l0 14 M182 201 l0 14" stroke="#fff" stroke-width="4"/></g>
       <!-- Arme -->
       <path d="M88 222 q-34 18 -30 60" stroke="#1b1b2f" stroke-width="16" stroke-linecap="round" fill="none"/>
       <path d="M88 222 q-34 18 -30 60" stroke="#dfe9ee" stroke-width="9" stroke-linecap="round" fill="none"/>
@@ -179,6 +191,11 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
         <path d="M232 222 q34 -4 42 -44" stroke="#dfe9ee" stroke-width="9" stroke-linecap="round" fill="none"/>
         <circle cx="275" cy="172" r="13" fill="url(#gTeal)" stroke="#1b1b2f" stroke-width="4"/>
       </g>
+      <g id="o-mutze" class="outfit" hidden><path d="M84 60 q76 -70 152 0z" fill="#e63946" stroke="#1b1b2f" stroke-width="5" stroke-linejoin="round"/><rect x="76" y="50" width="168" height="22" rx="11" fill="#fff" stroke="#1b1b2f" stroke-width="4"/><circle cx="160" cy="8" r="13" fill="#fff" stroke="#1b1b2f" stroke-width="4"/></g>
+      <g id="o-party" class="outfit" hidden><path d="M126 54 l34 -62 l34 62z" fill="#3fd6cf" stroke="#1b1b2f" stroke-width="5" stroke-linejoin="round"/><path d="M140 30 l28 6 M133 44 l46 8" stroke="#ff4f5e" stroke-width="6"/><circle cx="160" cy="-10" r="9" fill="#ffd23f" stroke="#1b1b2f" stroke-width="4"/></g>
+      <g id="o-kopfhoerer" class="outfit" hidden><path d="M54 116 q0 -100 106 -100 q106 0 106 100" stroke="#1b1b2f" stroke-width="12" fill="none"/><rect x="30" y="88" width="40" height="66" rx="16" fill="#ff4f5e" stroke="#1b1b2f" stroke-width="5"/><rect x="250" y="88" width="40" height="66" rx="16" fill="#ff4f5e" stroke="#1b1b2f" stroke-width="5"/></g>
+      <g id="o-zylinder" class="outfit" hidden><rect x="96" y="40" width="128" height="16" rx="8" fill="#1b1b2f"/><rect x="118" y="-14" width="84" height="58" rx="6" fill="#1b1b2f"/><rect x="118" y="26" width="84" height="12" fill="#ff4f5e"/></g>
+      <g id="o-krone" class="outfit" hidden><path d="M110 52 l-6 -52 l30 26 l26 -36 l26 36 l30 -26 l-6 52z" fill="url(#gGold)" stroke="#1b1b2f" stroke-width="5" stroke-linejoin="round"/><circle cx="160" cy="34" r="7" fill="#ff4f5e"/><circle cx="130" cy="40" r="5" fill="#3fd6cf"/><circle cx="190" cy="40" r="5" fill="#3fd6cf"/></g>
     </g>
   </svg>
 
@@ -231,6 +248,12 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
   <div class="panel" id="morePanel" hidden>
     <div class="top"><h2>☰ Mehr von Robby</h2><button class="icon" data-close>Zurück</button></div>
     <div class="body"><div class="grid" id="tiles"></div></div>
+  </div>
+
+  <!-- Kleiderschrank -->
+  <div class="panel" id="wardPanel" hidden>
+    <div class="top"><h2>👕 Kleiderschrank</h2><button class="icon" data-close>Zurück</button></div>
+    <div class="body"><p id="wLvl"></p><h3>Outfits</h3><div class="sw2" id="wOut"></div><h3>Farbe</h3><div class="sw2" id="wCol"></div></div>
   </div>
 
   <!-- Erinnerungen -->
@@ -395,12 +418,20 @@ async function gemini(contents,system,search){
 
 /* ===== Gedächtnis ===== */
 let facts=ls.get('robby-wissen',[]);
+let xp=ls.get('robby-xp',0);
+const points=()=>facts.length*10+xp,level=()=>1+Math.floor(points()/50);
+function addXp(n){xp+=n;ls.set('robby-xp',xp);renderMem()}
+let lastLvl=ls.get('robby-lvl',0);
+function checkLevelUp(l){if(l>lastLvl){const first=!lastLvl;lastLvl=l;ls.set('robby-lvl',l);if(first)return;
+  const neu=OUTFITS.filter(o=>o.lvl===l).map(o=>o.name).concat(COLORS.filter(c=>c.lvl===l).map(c=>'Farbe '+c.name));
+  setTimeout(()=>{mood('happy');face('lachen');say.textContent='🎉 Level '+l+'!'+(neu.length?' Neu im Kleiderschrank: '+neu.join(', '):'')},600)}}
 const SRC={gespraech:'aus dem Gespräch',korrektur:'deine Korrektur',selbst:'selbst recherchiert',beigebracht:'von dir beigebracht'};
 function renderMem(){
-  const n=facts.length,lvl=1+Math.floor(n/5);
+  const n=facts.length,pts=points(),lvl=level();
   $('#cnt').textContent=n;$('#lvl').textContent='Wissenslevel '+lvl;
-  $('#lvlTxt').textContent=n===1?'1 Ding gelernt':n+' Dinge gelernt';
-  $('#bar').style.width=(n%5?(n%5)/5*100:(n?100:0))+'%';
+  $('#lvlTxt').textContent=(n===1?'1 Ding gelernt':n+' Dinge gelernt')+' · '+xp+' XP';
+  $('#bar').style.width=((pts%50)/50*100)+'%';
+  checkLevelUp(lvl);if(typeof applyLook==='function'&&$('#c1'))try{applyLook()}catch(e){}
   const s=$('#memSearch').value.trim().toLowerCase();
   const list=facts.filter(f=>!s||f.text.toLowerCase().includes(s));
   const ul=$('#facts');ul.innerHTML='';
@@ -457,7 +488,8 @@ function systemText(){
   return `Du bist Robby, ein freundlicher, witziger kleiner Roboter-Helfer in einer App. Du sprichst Deutsch und duzt die Person${cfg.name?' (sie heißt '+cfg.name+')':''}. Heute ist ${now}.
 Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätze oder eine kurze Liste mit "• "). Verwende kein Markdown (keine Sternchen, keine #-Überschriften). Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Für aktuelle Dinge (Nachrichten, Wetter, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
-Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.`+(k?`\n\nDas hast du schon gelernt (nutze es, wenn es passt):\n${k}`:'');
+Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
+Schreibe als allerletzte Zeile "#STIMMUNG: froh" oder lachen, traurig, ueberrascht, nachdenklich – passend zu deiner Antwort.`+(k?`\n\nDas hast du schon gelernt (nutze es, wenn es passt):\n${k}`:'');
 }
 
 let busy=false,lastAct=Date.now();
@@ -490,7 +522,7 @@ async function ask(text){
     hist.push(am);saveHist();bubble(am);
     mood('happy');say.textContent=r.searchFailed?'Die Internetsuche war gerade gesperrt – ich habe aus meinem Wissen geantwortet.':pick(['Hoffe, das hilft dir!','Noch eine Frage? Immer her damit!','Gern geschehen! 😊']);
     memos(r.text).slice(0,2).forEach(m=>learn(m,'gespraech'));
-    reminderTags(r.text);
+    reminderTags(r.text);face(stimmung(r.text)||'froh');
     if(cfg.speak)speak(am.content);
   }
   busy=false;send.disabled=false;lastAct=Date.now();setTimeout(()=>{if(!busy&&!speaking)mood('')},1800);
@@ -554,14 +586,43 @@ function offerBriefing(){
   const a=document.createElement('div');a.className='act';const b=document.createElement('button');b.type='button';b.textContent='☀️ Ja, Briefing starten';b.addEventListener('click',()=>{d.remove();briefing()});a.append(b);d.append(a);
 }
 
+/* ===== Robby lebendig: Outfits, Farben, Gesichter ===== */
+const winter=[11,0,1].includes(new Date().getMonth());
+const OUTFITS=[{id:'fliege',name:'Fliege',lvl:2},{id:'brille',name:'Brille',lvl:3},{id:'party',name:'Partyhut',lvl:4,kopf:1},{id:'kopfhoerer',name:'Kopfhörer',lvl:5,kopf:1},{id:'schal',name:'Schal',lvl:winter?1:6},{id:'mutze',name:'Wintermütze',lvl:winter?1:7,kopf:1},{id:'zylinder',name:'Zylinder',lvl:8,kopf:1},{id:'krone',name:'Krone',lvl:10,kopf:1}];
+const COLORS=[{id:'tuerkis',name:'Türkis',lvl:1,c:['#22c3bb','#0b7f7a']},{id:'lila',name:'Lila',lvl:2,c:['#a678ff','#5b2bbf']},{id:'rot',name:'Rot',lvl:3,c:['#ff6b6b','#c0303f']},{id:'gruen',name:'Grün',lvl:5,c:['#6ee07a','#1f8f3a']},{id:'blau',name:'Blau',lvl:6,c:['#5aa9ff','#1b5fc0']},{id:'gold',name:'Gold',lvl:10,c:['#ffe27a','#d39b00']}];
+let look=Object.assign({wear:winter?['schal']:[],color:'tuerkis'},ls.get('robby-look',{}));
+function applyLook(){const l=level();
+  OUTFITS.forEach(o=>{const g=document.getElementById('o-'+o.id);if(g)g.toggleAttribute('hidden',!(look.wear.includes(o.id)&&l>=o.lvl))});
+  const c=COLORS.find(x=>x.id===look.color&&l>=x.lvl)||COLORS[0];$('#c1').setAttribute('stop-color',c.c[0]);$('#c2').setAttribute('stop-color',c.c[1]);}
+function renderWardrobe(){const l=level();
+  const mk=(arr,isOn,click)=>arr.map(x=>`<button type="button" data-id="${x.id}" aria-pressed="${isOn(x)}" ${l<x.lvl?'disabled':''}>${l<x.lvl?'🔒 Level '+x.lvl+'<br>':''}${x.name}</button>`).join('');
+  $('#wOut').innerHTML=mk(OUTFITS,o=>look.wear.includes(o.id));$('#wCol').innerHTML=mk(COLORS,c=>look.color===c.id);
+  $('#wLvl').textContent='Robby ist auf Level '+l+'. Neue Sachen gibt es, wenn er dazulernt oder ihr Quiz spielt.';}
+function wearToggle(id){const o=OUTFITS.find(x=>x.id===id);if(!o)return;
+  if(look.wear.includes(id))look.wear=look.wear.filter(x=>x!==id);else{if(o.kopf)look.wear=look.wear.filter(x=>!(OUTFITS.find(y=>y.id===x)||{}).kopf);look.wear.push(id)}
+  ls.set('robby-look',look);applyLook();renderWardrobe();mood('happy');setTimeout(()=>mood(''),1200)}
+const MOUTH={normal:'M142 146 q18 16 36 0 q-18 6 -36 0z',froh:'M140 144 q20 20 40 0 q-20 6 -40 0z',lachen:'M138 140 q22 30 44 0z',traurig:'M144 158 q16 -12 32 0 q-16 -4 -32 0z',ueberrascht:'M152 150 a8 9 0 1 0 16 0 a8 9 0 1 0 -16 0z',nachdenklich:'M146 152 q14 4 28 -4 q-14 2 -28 4z'};
+const BROWS={traurig:['M112 78 q18 -2 34 8','M174 86 q16 -10 34 -8'],ueberrascht:['M110 76 q18 -14 36 0','M174 76 q18 -14 36 0'],nachdenklich:['M112 84 q18 -4 34 0','M174 76 q18 -10 36 2']};
+let faceT=0;
+function face(f){f=String(f||'normal').toLowerCase().replace('ü','ue');if(!MOUTH[f])f='normal';
+  $('#mouth').setAttribute('d',MOUTH[f]);const b=BROWS[f];$('#brows').setAttribute('opacity',b?1:0);if(b){$('#browL').setAttribute('d',b[0]);$('#browR').setAttribute('d',b[1])}
+  clearTimeout(faceT);if(f!=='normal')faceT=setTimeout(()=>face('normal'),7000)}
+const stimmung=t=>{const m=t.match(/#STIMMUNG:\s*(\S+)/);return m?m[1]:''};
+function greet(){const h=new Date().getHours(),n=cfg.name?', '+cfg.name:'';
+  fig.classList.toggle('sleepy',h>=22||h<5);
+  say.textContent=h<5?'Psst … noch so spät wach'+n+'? 🌙':h<11?'Guten Morgen'+n+'! ☀️':h<14?'Mahlzeit'+n+'! 🍽':h<18?'Hallo'+n+'! Was kann ich tun?':h<22?'Guten Abend'+n+'! 🌆':'Psst … es ist spät'+n+'. Brauchst du noch was? 🌙'}
+
 /* ===== Mehr-Menü ===== */
 const TILES=[];
 function addTile(icon,title,sub,fn){TILES.push({icon,title,sub,fn});renderTiles()}
 function renderTiles(){const g=$('#tiles');g.innerHTML='';TILES.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.className='tile';b.dataset.i=i;
   const h=document.createElement('b');h.textContent=x.icon+' '+x.title;const s=document.createElement('small');s.textContent=x.sub;b.append(h,s);g.append(b)})}
+$('#wOut').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)wearToggle(b.dataset.id)});
+$('#wCol').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b){look.color=b.dataset.id;ls.set('robby-look',look);applyLook();renderWardrobe()}});
 $('#tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)TILES[b.dataset.i].fn()});
 $('#more').addEventListener('click',()=>openPanel('morePanel'));
 addTile('☀️','Briefing','Wetter, Nachrichten, Termine',briefing);
+addTile('👕','Kleiderschrank','Outfits und Farben für Robby',()=>{openPanel('wardPanel');renderWardrobe()});
 addTile('⏰','Erinnerungen','Robby meldet sich zur richtigen Zeit',()=>{openPanel('remPanel');renderRems()});
 
 /* ===== Foto ===== */
@@ -733,7 +794,7 @@ window.appWieder=()=>{lastAct=Date.now()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
 dueCheck();
-render();offerBriefing();renderMem();updateDot();mood('happy');setTimeout(()=>mood(''),1600);
+render();offerBriefing();renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
 if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
 }
