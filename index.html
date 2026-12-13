@@ -210,7 +210,7 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
           <li>Tippe auf „API-Schlüssel erstellen“ und kopiere ihn.</li>
           <li>Füge ihn hier ein und tippe auf „Speichern &amp; testen“.</li>
         </ol>
-        <div class="row"><input class="in" id="key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" style="flex:1" aria-label="Gemini-Schlüssel"><button class="btn" type="button" id="keyShow">👁</button></div>
+        <div class="row"><input class="in" id="key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza… oder AQ.…" style="flex:1" aria-label="Gemini-Schlüssel"><button class="btn" type="button" id="keyShow">👁</button></div>
         <div class="row"><button class="btn dark" id="keySave">Speichern &amp; testen</button><button class="btn" id="keyDel">Schlüssel löschen</button></div>
         <p id="keyMsg"></p>
         <p style="font-size:14px;opacity:.8">Der Schlüssel bleibt nur auf diesem Gerät gespeichert. Gib ihn niemandem weiter.</p>
@@ -454,7 +454,7 @@ function fillSettings(){
   if(APP&&APP.version){$('#updBox').hidden=false;$('#updTxt').textContent='Version '+APP.version()}
 }
 async function saveKey(k,msgEl){
-  k=k.trim();if(!/^[A-Za-z0-9_\-]{20,}$/.test(k)){msgEl.className='bad';msgEl.textContent='Das sieht nicht wie ein Gemini-Schlüssel aus.';return false}
+  k=k.replace(/[\s\u200B-\u200D\uFEFF]+/g,"");if(!/^[^\s"<>]{20,}$/.test(k)){msgEl.className='bad';msgEl.textContent='Das sieht nicht wie ein Gemini-Schlüssel aus.';return false}
   cfg.key=k;cfg.model='';msgEl.className='';msgEl.textContent='Ich teste den Schlüssel …';
   const r=await loadModels();
   if(r.error){msgEl.className='bad';msgEl.textContent=r.error;return false}
