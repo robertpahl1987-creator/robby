@@ -366,7 +366,7 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
 
 <section class="chat" aria-label="Chat mit Robby">
   <div class="top">
-    <h2><span class="dot" id="dot"></span>Robby</h2>
+    <h2 id="title" title="Profil wechseln" style="cursor:pointer"><span class="dot" id="dot"></span>Robby <span id="profName" style="font-size:15px"></span></h2>
     <button class="icon" id="brain" title="Robbys Gedächtnis">🧠 <span id="cnt">0</span></button>
     <button class="icon" id="voice" aria-pressed="false" title="Antworten automatisch vorlesen">🔈</button>
     <button class="icon" id="more" title="Mehr">☰</button>
@@ -517,6 +517,24 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
     </div>
   </div>
 
+  <!-- Familien-Profile -->
+  <div class="panel" id="profPanel" hidden>
+    <div class="top"><h2>👨‍👩‍👦 Familien-Robby</h2><button class="icon" data-close>Zurück</button></div>
+    <div class="body">
+      <p>Jeder bekommt seinen eigenen Robby: eigenes Gedächtnis, eigener Chat, eigenes Level, Outfit und Abzeichen. Der Gemini-Schlüssel wird geteilt.</p>
+      <div class="grid" id="profList"></div>
+      <div id="pinAsk" class="box" hidden><b id="pinFor"></b><div class="row"><input class="in" id="pinIn" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" style="flex:1" aria-label="PIN"><button class="btn dark" id="pinGo">Öffnen</button></div><p id="pinMsg" style="margin:0"></p></div>
+      <form class="box" id="profForm"><h3>Neues Profil</h3>
+        <div class="row"><select class="in" id="pfEmoji" style="width:90px" aria-label="Bild"><option>🧑</option><option>👩</option><option>👨</option><option>👦</option><option>👧</option><option>👵</option><option>👴</option><option>🐶</option><option>🦊</option><option>🤖</option></select><input class="in" id="pfName" placeholder="Name, z. B. John" style="flex:1" aria-label="Name"></div>
+        <label class="sw"><input type="checkbox" id="pfKind"> <span>🧒 Kinder-Modus<small>Einfache Sprache, strenger Jugendschutz, keine Shops, kein Haushaltsbuch, Einstellungen gesperrt.</small></span></label>
+        <input class="in" id="pfPin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (optional, schützt dieses Profil)" aria-label="PIN">
+        <button class="btn dark">Profil anlegen</button><p id="pfMsg" style="margin:0"></p>
+      </form>
+      <div class="box" id="myPinBox"><h3>🔒 PIN für dieses Profil</h3><p style="margin:0;font-size:14px">Mit PIN kann niemand anderes in dein Profil wechseln – und Kinder kommen nicht in die Einstellungen.</p>
+        <div class="row"><input class="in" id="myPin" type="password" inputmode="numeric" maxlength="8" placeholder="Neue PIN (leer = keine)" style="flex:1" aria-label="Neue PIN"><button class="btn" id="myPinSave" type="button">Speichern</button></div><p id="myPinMsg" style="margin:0"></p></div>
+    </div>
+  </div>
+
   <!-- Einstellungen -->
   <div class="panel" id="set" hidden>
     <div class="top"><h2>⚙️ Einstellungen</h2><button class="icon" data-close>Zurück</button></div>
@@ -589,10 +607,18 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
 const $=s=>document.querySelector(s);
 const log=$('#log'),q=$('#q'),send=$('#send'),fig=$('#robby'),say=$('#say');
 const APP=window.AndroidApp||null;
-const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const PROF=(()=>{try{return localStorage.getItem('robby-profil')||''}catch(e){return ''}})();
+const PKEY=/^robby-(chat|wissen|xp|lvl|look|tagebuch|quiz-best|stats|badges|pet|state-ts|sync|geb-hint-|brief-date|warn-)/;
+const lsk=k=>PROF&&PKEY.test(k)?k+'@'+PROF:k;
+const ls={get(k,d){try{const v=localStorage.getItem(lsk(k));return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(lsk(k),JSON.stringify(v))}catch(e){}}};
+let PROFILE=ls.get('robby-profile',null);
+const ME=()=>(PROFILE||[]).find(p=>p.id===PROF)||{id:'',name:'',emoji:'🧑',kind:false};
+const KIND=!!ME().kind;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const cfg=Object.assign({key:'',model:'',imgModel:'',name:'',ort:'Berlin',warn:true,sound:true,music:false,kal:false,micOffline:false,search:true,self:true,speak:false},ls.get('robby-cfg',{}));
-const saveCfg=()=>ls.set('robby-cfg',cfg);
+const cfgBaseName=cfg.name;
+if(PROF)cfg.name=ME().name||'';
+const saveCfg=()=>ls.set('robby-cfg',PROF?Object.assign({},cfg,{name:cfgBaseName}):cfg);
 
 const chips=[
  ['📷 Was ist das?','#foto'],
@@ -655,10 +681,14 @@ function fillModels(list,img){
   const slim=a=>a.map(m=>({name:m.name,displayName:m.displayName}));
   ls.set('robby-models',{text:slim(list),img:slim(img)});
 }
+const KIDRULES=`\n\nWICHTIG – KINDER-MODUS: Du sprichst mit einem Kind${ME().name?' namens '+ME().name:''}. Sprich einfach, fröhlich, geduldig und ermutigend, mit kurzen Sätzen. Nur kindgerechte Inhalte: keine Gewalt-Details, keine Erwachsenen-Themen, keine Shopping-Links, keine Geld- oder Kaufempfehlungen. Bei ernsten, gefährlichen oder traurigen Themen antworte behutsam und sag, dass das Kind mit Mama, Papa oder einem Erwachsenen sprechen soll. Frag nie nach Adresse, Schule oder persönlichen Daten und rate, so etwas niemandem im Internet zu verraten. Hilf bei Hausaufgaben, indem du erklärst – nicht nur die Lösung verrätst. Keine #AUSGABE- und #PRODUKT-Zeilen.`;
+const KIDSAFE=['HARM_CATEGORY_HARASSMENT','HARM_CATEGORY_HATE_SPEECH','HARM_CATEGORY_SEXUALLY_EXPLICIT','HARM_CATEGORY_DANGEROUS_CONTENT'].map(c=>({category:c,threshold:'BLOCK_LOW_AND_ABOVE'}));
 async function gemini(contents,system,search){
   if(!cfg.key)return {error:'Ich brauche zuerst deinen Gemini-Schlüssel. Tippe auf ⚙️.'};
   if(!cfg.model){const r=await loadModels();if(r.error)return r;fillModels(r.list,r.img);if(!cfg.model)return {error:'Kein passendes Gemini-Modell gefunden.'}}
+  if(KIND)system+=KIDRULES;
   const body={systemInstruction:{parts:[{text:system}]},contents,generationConfig:{temperature:.7,maxOutputTokens:/```|programm|code|skript|script|html|python|javascript|webseite|spiel|app\b/i.test(JSON.stringify(contents).slice(-3000))?32000:6000}};
+  if(KIND)body.safetySettings=KIDSAFE;
   if(search)body.tools=[{google_search:{}}];
   let r=await http('POST',API+cfg.model+':generateContent',JSON.stringify(body));
   let searchFailed=false;
@@ -718,7 +748,7 @@ function mood(m){fig.classList.remove('thinking','talking','happy','searching');
 const cleanTxt=t=>t.replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ');
 const clean=t=>{t=t.replace(/^\s*#(PRODUKT|ERINNERUNG|STIMMUNG|GEBURTSTAG|AKTION|OUTFIT|AUSGABE):.*$/gm,'');const i=t.search(/^#MERKE:/m);if(i>=0)t=t.slice(0,i);
   return t.split(/(```[\s\S]*?(?:```|$))/).map((p,k)=>k%2?p:cleanTxt(p)).join('').trim()};
-const produkt=t=>{const m=t.match(/#PRODUKT:\s*([^\n]+)/);return m?m[1].trim().slice(0,80):''};
+const produkt=t=>{if(KIND)return '';const m=t.match(/#PRODUKT:\s*([^\n]+)/);return m?m[1].trim().slice(0,80):''};
 const memos=t=>[...t.matchAll(/#MERKE:\s*([^\n]+)/g)].map(m=>m[1].trim());
 function bubble(m){
   const d=document.createElement('div');d.className='msg '+(m.role==='user'?'me':'bot');
@@ -755,7 +785,7 @@ Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätz
 Programmieren: Wenn die Person Code möchte, bist du ein erfahrener Programmierer. Schreibe vollständigen, lauffähigen Code in einem Codeblock mit Sprachangabe (\`\`\`html, \`\`\`python, \`\`\`javascript …), keine Platzhalter wie "…". Webseiten, Spiele und Tools baust du als EINE eigenständige HTML-Datei (CSS und JavaScript eingebettet, keine externen Bilder), schön gestaltet, fürs Handy bedienbar, mit hochwertiger, detailreicher Grafik (Canvas/SVG). Erkläre vorher in 1–2 Sätzen, was der Code macht, und danach kurz, wie man ihn benutzt. Bei Änderungswünschen gib wieder den kompletten Code aus. Die Längenbegrenzung gilt für Code nicht. Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Live-Fahrplandaten (BVG/VBB) und Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
-Dein Befinden (Haustier-Modus): Energie ${pet.e}/100, Laune ${pet.l}/100, Wissenshunger ${pet.h}/100 – lass das manchmal charmant einfließen (z. B. „Mmh, lecker Wissen!“), aber nicht in jeder Antwort.\nWas du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Offline-Haltestellenliste und Offline-Wörterbuch Deutsch↔Englisch, Handy-Kalender (Termine lesen, nur in der App), Fotos erkennen (Produkt + wo kaufen), 3D-Druck-Doktor (Foto vom Druck → Fehler und Lösung), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
+Dein Befinden (Haustier-Modus): Energie ${pet.e}/100, Laune ${pet.l}/100, Wissenshunger ${pet.h}/100 – lass das manchmal charmant einfließen (z. B. „Mmh, lecker Wissen!“), aber nicht in jeder Antwort.\n${PROFILE&&PROFILE.length>1?'Familie: Robby hat mehrere Profile ('+PROFILE.map(pName).join(', ')+'). Du sprichst gerade mit '+pName(ME())+'.\n':''}Was du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Offline-Haltestellenliste und Offline-Wörterbuch Deutsch↔Englisch, Handy-Kalender (Termine lesen, nur in der App), Fotos erkennen (Produkt + wo kaufen), 3D-Druck-Doktor (Foto vom Druck → Fehler und Lösung), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
 Aktionen: Möchte die Person eine dieser Ansichten oder Funktionen, schreibe am Ende genau eine Zeile "#AKTION: briefing" bzw. quiz:englisch, quiz:allgemein, quiz:berlin, quiz:wissen, spar, geburtstage, tagebuch, karten, kleiderschrank, gedaechtnis, erinnerungen, einstellungen, lernen, vorlesen, leise, tanzen, feiern, musik, musikaus, abzeichen, gespraech.
 Outfit: Soll Robby etwas anziehen oder die Farbe wechseln, schreibe "#OUTFIT: <Teil oder Farbe>" (Teile: ${OUTFITS.map(o=>o.name+(level()<o.lvl?' (ab Level '+o.lvl+')':'')).join(', ')}; Farben: ${COLORS.map(c=>c.name).join(', ')}; "ohne" = alles ausziehen).
 Ausgaben: Erzählt die Person, dass sie etwas bezahlt hat (z. B. „20 € bei Rewe“), schreibe "#AUSGABE: Laden | Betrag | Kategorie" (Kategorien: ${KATS.join(', ')}).
@@ -789,7 +819,7 @@ async function photoRoute(ph,text){
   say.textContent='📷 Mal sehen, was das ist …';mood('thinking');
   const r=await gemini([{role:'user',parts:[{inlineData:{mimeType:'image/jpeg',data:ph.b64}},{text:'Was zeigt dieses Foto hauptsächlich? Antworte NUR mit einem Wort: KASSENBON (Kassenzettel/Rechnung vom Einkauf), FREMDTEXT (Schild, Speisekarte, Verpackung oder Text in einer Fremdsprache), BRIEF (deutscher Brief, Bescheid, Rechnung oder Dokument), DRUCK (ein 3D-gedrucktes Teil oder ein 3D-Drucker, z. B. mit Druckfehlern), OBJEKT (alles andere).'}]}],'Du klassifizierst Fotos und antwortest mit genau einem Wort.',false);
   const w=String(r.text||'').toUpperCase();
-  if(w.includes('KASSENBON'))return 'bon';
+  if(w.includes('KASSENBON')&&!KIND)return 'bon';
   if(w.includes('FREMDTEXT'))return 'tr';
   if(w.includes('DRUCK')){ph.task=DRUCK_TASK;ph.q='3D-Druck-Doktor: Was ist mit meinem Druck los?';return 'find'}
   if(w.includes('BRIEF')){ph.task=BRIEF_TASK;ph.q='Was steht in diesem Brief und was muss ich tun?';return 'find'}
@@ -825,6 +855,8 @@ const INTENTS=[
  [/^(\W*)(tanz\w*|tanz mal|lass uns tanzen)\b.{0,20}$/i,'tanzen'],
  [/^(\W*)(feier\w*|party)\W*$/i,'feiern'],
  [/\b(abzeichen|erfolge|medaillen|auszeichnungen|trophäen)\b/i,'abzeichen'],
+ [/\b(profile?|profil wechseln|familien-?robby|familie verwalten|wer ist dran)\b/i,'profile'],
+ [/^\W*(hier ist|ich bin( der| die)?|jetzt ist)\s+([A-ZÄÖÜ][\wäöüß-]{1,20})\W*$/i,'ichbin'],
  [/\b(gesprächsmodus|lass uns (reden|quatschen)|freihändig|telefonmodus|ruf mich an)\b/i,'gespraech'],
  [/\b(musik an|mach musik|spiel musik|musik bitte)\b/i,'musik'],
  [/\b(musik aus|keine musik|musik stopp)\b/i,'musikaus'],
@@ -834,6 +866,7 @@ function quizKind(t){return /englisch|vokabel/i.test(t)?'englisch':/berlin|verke
 function doAction(a,t){a=String(a||'').toLowerCase().trim();const say2=s=>{bubble({role:'model',content:s})};
   if(a==='briefing')return briefing(),true;
   if(a.startsWith('quiz')){const k=a.split(':')[1]||quizKind(t||'');say2('🎯 Los geht\'s mit dem Quiz!');quizStart();quizLoad(['englisch','berlin','wissen','allgemein'].includes(k)?k:'allgemein');return true}
+  if(KIND&&['spar','einstellungen','gedaechtnis'].includes(a)){say2('🔒 Das kann nur ein Erwachsener öffnen.');return true}
   if(a==='spar'){say2('💶 Hier ist dein Haushaltsbuch.');openPanel('sparPanel');spMonth=new Date();spMonth.setDate(1);renderSpar();return true}
   if(a==='geburtstage'){say2('🎂 Hier sind die Geburtstage.');openPanel('gebPanel');renderGeb();return true}
   if(a==='tagebuch'){say2('📔 Mein Tagebuch:');openPanel('diaryPanel');renderDiary();return true}
@@ -847,6 +880,10 @@ function doAction(a,t){a=String(a||'').toLowerCase().trim();const say2=s=>{bubbl
   if(a==='leise'){cfg.speak=false;saveCfg();stopSpeak();say2('🔇 Okay, ich bin leise.');return true}
   if(a==='tanzen'){say2('🕺 Juhu, ich tanze!');tanzen(6000);if(typeof musicOn==='function')musicOn(true);return true}
   if(a==='feiern'){say2('🎉 Party!');feiern();return true}
+  if(a==='profile'){say2('👨‍👩‍👦 Hier sind die Familien-Profile.');openPanel('profPanel');renderProf();return true}
+  if(a==='ichbin'){const m=String(t).match(/(?:hier ist|ich bin(?: der| die)?|jetzt ist)\s+([A-ZÄÖÜ][\wäöüß-]{1,20})/i);const p=m&&profByName(m[1]);
+    if(p){if(p.id===PROF){say2('Ich weiß doch, wer du bist, '+p.name+'! 😄');return true}say2('Hallo '+p.name+'! Ich wechsle zu deinem Robby …');setTimeout(()=>profSwitch(p),600);if(p.pin)openPanel('profPanel');return true}
+    return false}
   if(a==='gespraech'){talkStart();return true}
   if(a==='abzeichen'){say2('🏅 Deine Abzeichen:');openPanel('badgePanel');renderBadges();return true}
   if(a==='musik'){musicOn(true);say2('🎵 Musik läuft! Sag „Musik aus“, wenn du Ruhe willst.');return true}
@@ -860,13 +897,13 @@ function outfitTags(t){const m=t.match(/#OUTFIT:\s*([^\n]+)/);if(!m)return;const
   if(/ohne|alles aus|ausziehen/.test(v)){look.wear=[];ch=true}
   COLORS.forEach(c=>{if(v.includes(c.id)||v.includes(c.name.toLowerCase())){if(level()>=c.lvl){look.color=c.id;ch=true}}});
   if(ch){ls.set('robby-look',look);touchState('look');applyLook();mood('happy')}}
-function ausgabeTags(t){[...t.matchAll(/#AUSGABE:\s*([^|\n]+)\|\s*([\d.,]+)\s*(?:\|\s*([^\n|]+))?/g)].forEach(m=>{const b=parseFloat(m[2].replace(/\.(?=\d{3})/g,'').replace(',','.'));if(!(b>0))return;
+function ausgabeTags(t){if(KIND)return;[...t.matchAll(/#AUSGABE:\s*([^|\n]+)\|\s*([\d.,]+)\s*(?:\|\s*([^\n|]+))?/g)].forEach(m=>{const b=parseFloat(m[2].replace(/\.(?=\d{3})/g,'').replace(',','.'));if(!(b>0))return;
   const k=KATS.find(x=>x.toLowerCase()===String(m[3]||'').trim().toLowerCase())||'Sonstiges';setBons(getBons().concat({id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),laden:m[1].trim().slice(0,60),datum:new Date().toISOString().slice(0,10),summe:Math.round(b*100)/100,pos:[],kat:k}))})}
 async function ask(text){
   text=text.trim();const ph=photo;if((!text&&!ph)||busy)return;lastAct=Date.now();
   if(!cfg.key){openPanel('welcome');return}
   feed('frage');{const h=new Date().getHours();stat('fragen');if(h<5)stat('nacht');else if(h<6)stat('frueh')}
-  if(!ph&&text.length<80){const it=INTENTS.find(([re])=>re.test(text));if(it){const um={role:'user',content:text,ts:Date.now()};hist.push(um);bubble(um);saveHist();q.value='';sfx('senden');if(doAction(it[1]==='quiz'?'quiz:'+quizKind(text):it[1],text)){if(talk.on&&!['briefing','gespraech'].includes(it[1]))talkAfter('Erledigt!');return}}}
+  if(!ph&&text.length<80){const it=INTENTS.find(([re,a])=>re.test(text)&&(a!=='ichbin'||(()=>{const m=text.match(/(?:hier ist|ich bin(?: der| die)?|jetzt ist)\s+([A-ZÄÖÜ][\wäöüß-]{1,20})/i);return !!(m&&profByName(m[1]))})()));if(it){const um={role:'user',content:text,ts:Date.now()};hist.push(um);bubble(um);saveHist();q.value='';sfx('senden');if(doAction(it[1]==='quiz'?'quiz:'+quizKind(text):it[1],text)){if(talk.on&&!['briefing','gespraech'].includes(it[1]))talkAfter('Erledigt!');return}}}
   if(ph){stat('fotos');feed('foto')}
   if(ph&&ph.mode==='auto'){photo=null;ph.mode=await photoRoute(ph,text);photo=ph}
   if(ph&&ph.mode==='edit')return editImage(text,ph);
@@ -1331,6 +1368,38 @@ function petStart(){const weg=(Date.now()-(pet.seen||Date.now()))/36e5;petTick()
 setInterval(()=>{petTick();petSave()},10*60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){petTick();pet.seen=Date.now();petSave()}else{pet.seen=Date.now();ls.set('robby-pet',pet)}});
 
+/* ===== Familien-Robby ===== */
+async function pinHash(p){if(!p)return '';try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('robby:'+p));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'x'+p.split('').reverse().join('')}}
+function profiles(){if(!PROFILE)PROFILE=[{id:'',name:'',emoji:'🧑',kind:false,pin:''}];return PROFILE}
+const pName=p=>p.id===''?(PROF===''?cfg.name:cfgBaseName)||p.name||'Ich':p.name;
+function profSave(){localStorage.setItem('robby-profile',JSON.stringify(profiles()))}
+function profSet(id,patch){const p=profiles().find(x=>x.id===id);if(p){Object.assign(p,patch);profSave();renderProf()}}
+function renderProf(){const me=ME();$('#profName').textContent=PROFILE&&PROFILE.length>1?'· '+(me.emoji||'🧑')+' '+pName(me):'';
+  const g=$('#profList');if(!g)return;g.innerHTML='';profiles().forEach(p=>{const b=document.createElement('button');b.type='button';b.className='tile';
+    const h=document.createElement('b');h.textContent=(p.emoji||'🧑')+' '+pName(p);
+    const s=document.createElement('small');s.textContent=(p.id===PROF?'✓ aktiv':'wechseln')+(p.kind?' · 🧒 Kinder-Modus':'')+(p.pin?' · 🔒':'');b.append(h,s);
+    if(p.id===PROF)b.style.background='var(--teal)',b.style.color='#fff';b.addEventListener('click',()=>profSwitch(p));
+    if(p.id!==''&&p.id!==PROF&&!KIND){const x=document.createElement('small');x.textContent='🗑 löschen';x.style.textDecoration='underline';x.addEventListener('click',e=>{e.stopPropagation();profDelete(p)});b.append(x)}
+    g.append(b)});
+  $('#profForm').hidden=KIND;$('#myPinBox').hidden=KIND&&!!ME().pin}
+let pinTarget=null;
+async function profSwitch(p){if(p.id===PROF){closePanels();return}
+  const need=p.pin||(KIND&&(profiles().find(x=>x.id==='')||{}).pin&&!p.kind?(profiles().find(x=>x.id==='')||{}).pin:'');
+  if(need){pinTarget={p,need};$('#pinAsk').hidden=false;$('#pinFor').textContent='🔒 PIN für '+pName(p)+':';$('#pinIn').value='';$('#pinIn').focus();return}
+  doSwitch(p)}
+function doSwitch(p){if(talk.on)talkStop();localStorage.setItem('robby-profil',p.id);sfx('beep');location.reload()}
+$('#pinGo').addEventListener('click',async()=>{if(!pinTarget)return;if(await pinHash($('#pinIn').value)===pinTarget.need)doSwitch(pinTarget.p);else{$('#pinMsg').textContent='❌ Falsche PIN.';sfx('fehler')}});
+$('#profForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('#pfName').value.trim().slice(0,30);if(!n){$('#pfMsg').textContent='Bitte einen Namen eingeben.';return}
+  if(profiles().some(p=>(p.name||'').toLowerCase()===n.toLowerCase())){$('#pfMsg').textContent='Den Namen gibt es schon.';return}
+  profiles().push({id:'p'+Date.now().toString(36),name:n,emoji:$('#pfEmoji').value,kind:$('#pfKind').checked,pin:await pinHash($('#pfPin').value.trim())});profSave();
+  $('#pfName').value='';$('#pfPin').value='';$('#pfKind').checked=false;$('#pfMsg').textContent='✓ Profil für '+n+' angelegt. Tippe es oben an, um zu wechseln.';renderProf()});
+$('#myPinSave').addEventListener('click',async()=>{profiles();profSet(PROF,{pin:await pinHash($('#myPin').value.trim())});$('#myPin').value='';$('#myPinMsg').textContent='✓ Gespeichert.'});
+function profDelete(p){if(!confirmDel(p))return;PROFILE=profiles().filter(x=>x.id!==p.id);profSave();
+  try{Object.keys(localStorage).filter(k=>k.endsWith('@'+p.id)).forEach(k=>localStorage.removeItem(k))}catch(e){}renderProf()}
+let delArm='';function confirmDel(p){if(delArm===p.id){delArm='';return true}delArm=p.id;$('#pfMsg').textContent='Nochmal auf „löschen“ bei '+p.name+' tippen, um das Profil mit seinem ganzen Gedächtnis zu löschen.';return false}
+$('#title').addEventListener('click',()=>{openPanel('profPanel');renderProf()});
+function profByName(n){n=String(n).toLowerCase();return profiles().find(p=>String(pName(p)).toLowerCase()===n)}
+
 /* ===== Sound und Musik ===== */
 const SFXC={};
 function sfx(n){if(!cfg.sound)return;try{let a=SFXC[n];if(!a){a=SFXC[n]=new Audio('sounds/'+n+'.mp3');a.volume=.5}a.currentTime=0;const p=a.play();if(p)p.catch(()=>{})}catch(e){}}
@@ -1723,7 +1792,7 @@ log.addEventListener('click',async e=>{
 $('#voice').addEventListener('click',()=>{cfg.speak=!cfg.speak;saveCfg();updateDot();if(!cfg.speak)stopSpeak();say.textContent=cfg.speak?'Ich lese ab jetzt vor! 🔊':'Okay, ich bin leise.'});
 fig.addEventListener('click',()=>{pick([()=>anim('happy',1500),()=>tanzen(2500),()=>anim('love',2000),()=>anim('wow',1800)])();if(typeof sfx==='function')sfx(pick(['beep','laugh','wow']));mood('happy');say.textContent=pick(['Hihi, das kitzelt!','Hallo! 👋','Ich bin bereit!','Frag mich was!']);setTimeout(()=>mood(''),1600)});
 $('#brain').addEventListener('click',()=>openPanel('mem'));
-$('#gear').addEventListener('click',()=>openPanel('set'));
+$('#gear').addEventListener('click',()=>{if(KIND){const par=(profiles().find(x=>x.id==='')||{});openPanel('profPanel');renderProf();say.textContent='🔒 Einstellungen nur für Erwachsene'+(par.pin?' – wechsle ins Profil mit PIN.':'.');return}openPanel('set')});
 $('#memSearch').addEventListener('input',renderMem);
 $('#facts').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;markDel(b.dataset.id);facts=facts.filter(f=>f.id!==b.dataset.id);ls.set('robby-wissen',facts);renderMem()});
 $('#learnNow').addEventListener('click',()=>{lastAct=Date.now();closePanels();selfLearn(true)});
@@ -1739,7 +1808,7 @@ $('#keySave').addEventListener('click',()=>saveKey($('#key').value,$('#keyMsg'))
 $('#keyDel').addEventListener('click',()=>{cfg.key='';cfg.model='';saveCfg();$('#key').value='';$('#keyMsg').textContent='Schlüssel gelöscht.';updateDot()});
 $('#model').addEventListener('change',e=>{cfg.model=e.target.value;saveCfg()});
 $('#imgModel').addEventListener('change',e=>{cfg.imgModel=e.target.value;saveCfg()});
-$('#optName').addEventListener('change',e=>{cfg.name=e.target.value.trim().slice(0,40);saveCfg();touchState('profil')});
+$('#optName').addEventListener('change',e=>{cfg.name=e.target.value.trim().slice(0,40);if(PROF){profSet(PROF,{name:cfg.name})}else{saveCfg();touchState('profil')}});
 $('#optOrt').addEventListener('change',e=>{cfg.ort=e.target.value.trim().slice(0,60)||'Berlin';saveCfg();touchState('profil');warnSetup()});
 $('#optHalt').addEventListener('change',e=>{cfg.halt=e.target.value.trim().slice(0,60);saveCfg();touchState('profil')});
 $('#optMicOff').addEventListener('change',e=>{cfg.micOffline=e.target.checked;saveCfg()});
@@ -1757,6 +1826,7 @@ window.appWieder=()=>{lastAct=Date.now();if(sync.code)syncNow()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
 dueCheck();
+renderProf();if(KIND)document.body.classList.add('kind');
 wakeUp();saveStats();petStart();render();offerBriefing();gebHinweis();planGeb();diaryAuto();setTimeout(warnSetup,800);renderSync();if(sync.code)setTimeout(syncNow,1500);renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
 if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
