@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Antenne -->
+    <path android:strokeColor="#1B1B2F" android:strokeWidth="2.5" android:pathData="M54,32V25"/>
+    <path android:fillColor="#FF4F5E" android:strokeColor="#1B1B2F" android:strokeWidth="2" android:pathData="M54,19.5a4.5,4.5 0,1 1,0 9a4.5,4.5 0,1 1,0 -9z"/>
+    <!-- Ohren -->
+    <path android:fillColor="#0F8F8A" android:strokeColor="#1B1B2F" android:strokeWidth="2" android:pathData="M27,46h6v16h-6z M75,46h6v16h-6z"/>
+    <!-- Kopf -->
+    <path android:fillColor="#FFFFFF" android:strokeColor="#1B1B2F" android:strokeWidth="2.5" android:pathData="M44,32h20a14,14 0,0 1,14 14v16a14,14 0,0 1,-14 14h-20a14,14 0,0 1,-14 -14v-16a14,14 0,0 1,14 -14z"/>
+    <!-- Bildschirm -->
+    <path android:fillColor="#1B2148" android:pathData="M46,38h16a10,10 0,0 1,10 10v12a10,10 0,0 1,-10 10h-16a10,10 0,0 1,-10 -10v-12a10,10 0,0 1,10 -10z"/>
+    <!-- Augen -->
+    <path android:fillColor="#7FF6EF" android:pathData="M46,45a5,6 0,1 1,0 12a5,6 0,1 1,0 -12z M62,45a5,6 0,1 1,0 12a5,6 0,1 1,0 -12z"/>
+    <path android:fillColor="#121633" android:pathData="M47,48a2.6,2.6 0,1 1,0 5.2a2.6,2.6 0,1 1,0 -5.2z M63,48a2.6,2.6 0,1 1,0 5.2a2.6,2.6 0,1 1,0 -5.2z"/>
+    <!-- Mund -->
+    <path android:fillColor="#FF4F5E" android:pathData="M49,61q5,5 10,0q-5,2 -10,0z"/>
+</vector>
