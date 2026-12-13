@@ -117,6 +117,16 @@ a{color:var(--teal);font-weight:700}
 .wx .days span.r{font-size:12px;opacity:.9}
 .wx .src2{display:block;font-size:11px;padding:0 12px 8px;opacity:.85}
 .wx .src2 a{color:#fff}
+.fp{margin-top:10px;border:2px solid var(--ink);border-radius:18px;overflow:hidden;background:#fff;color:#1b1b2f;white-space:normal}
+.fp h4{margin:0;padding:10px 12px;background:#f0d722;font-family:"Fredoka",sans-serif;font-size:16px}
+.fp .dep{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:7px 12px;border-top:1px solid #0001;font-size:14px}
+.fp .ln{display:inline-block;min-width:44px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:800;color:#fff;font-size:13px}
+.fp .mn{font-weight:800;text-align:right;white-space:nowrap}
+.fp .mn small{display:block;font-weight:700;font-size:11px}
+.fp .late{color:#d61f1f}.fp .ok{color:#178a3c}
+.fp .leg{padding:6px 12px;font-size:14px;border-top:1px solid #0001;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fp .jt{padding:8px 12px;font-weight:800;background:#f6f6f6;border-top:2px solid #0002}
+.fp .src2{display:block;font-size:11px;padding:6px 12px;color:#555}
 .shop{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;white-space:normal}
 .shop b{width:100%;font-size:13px}
 .shop a{font-size:14px;background:#ffd23f;color:#1b1b2f;border:2px solid #1b1b2f;border-radius:99px;padding:5px 12px;text-decoration:none}
@@ -362,6 +372,7 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
         <h3>Über dich</h3>
         <input class="in" id="optName" placeholder="Dein Vorname" aria-label="Dein Vorname" autocomplete="given-name">
         <input class="in" id="optOrt" placeholder="Dein Ort (für Wetter)" aria-label="Dein Ort">
+        <input class="in" id="optHalt" placeholder="Deine Haltestelle (z. B. S Marzahn)" aria-label="Deine Haltestelle">
       </div>
       <div class="box">
         <h3>Robbys Verhalten</h3>
@@ -416,6 +427,7 @@ const chips=[
  ['💡 Tipp des Tages','Gib mir einen überraschenden, nützlichen Tipp des Tages für den Alltag.'],
  ['📰 Was gibt es Neues?','Was sind heute die wichtigsten Nachrichten in Deutschland? Kurz zusammengefasst.'],
  ['🌦 Wetter','Wie wird das Wetter heute und morgen?'],
+ ['🚌 Abfahrten','#abfahrt'],
  ['🏠 Haushalt','Gib mir drei clevere Haushaltstipps, die Zeit sparen.'],
  ['💶 Geld sparen','Wie kann ich im Alltag einfach Geld sparen? Drei konkrete Tipps.'],
  ['📱 Handy','Gib mir einen praktischen Tipp für mein Android-Handy.'],
@@ -535,6 +547,7 @@ function bubble(m){
   if(m.out&&/^data:image\/(jpeg|png|webp);base64,/.test(m.out)){const im=document.createElement('img');im.className='pic';im.style.maxWidth='100%';im.src=m.out;im.alt='Bearbeitetes Bild';d.insertBefore(im,t);
     const a=document.createElement('div');a.className='act';a.innerHTML='<button type="button" data-a="save">💾 Speichern</button><button type="button" data-a="again">✏️ Weiter bearbeiten</button>';a.dataset.out=m.outId||'';d.append(a);d._out=m.out}
   if(m.wetter&&m.wetter.cur)d.append(wxCard(m.wetter));
+  if(m.fahrplan&&m.fahrplan.typ)d.append(fpCard(m.fahrplan));
   if(m.produkt){const s=document.createElement('div');s.className='shop';const h=document.createElement('b');h.textContent='🛒 Wo bekomme ich „'+m.produkt+'“?';s.append(h);
     const qq=encodeURIComponent(m.produkt);
     [['Google Shopping','https://www.google.com/search?tbm=shop&q='+qq],['idealo','https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q='+qq],['Amazon','https://www.amazon.de/s?k='+qq],['eBay','https://www.ebay.de/sch/i.html?_nkw='+qq],['Kleinanzeigen','https://www.kleinanzeigen.de/s-'+encodeURIComponent(m.produkt.replace(/\s+/g,'-'))+'/k0']]
@@ -554,7 +567,7 @@ function isoNow(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.get
 function systemText(){
   const k=knownText();const now=new Date().toLocaleString('de-DE',{dateStyle:'full',timeStyle:'short'});
   return `Du bist Robby, ein freundlicher, witziger kleiner Roboter-Helfer in einer App. Du sprichst Deutsch und duzt die Person${cfg.name?' (sie heißt '+cfg.name+')':''}. Heute ist ${now}.
-Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätze oder eine kurze Liste mit "• "). Verwende kein Markdown (keine Sternchen, keine #-Überschriften). Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
+Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätze oder eine kurze Liste mit "• "). Verwende kein Markdown (keine Sternchen, keine #-Überschriften). Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Live-Fahrplandaten (BVG/VBB) und Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
 Schreibe als allerletzte Zeile "#STIMMUNG: froh" oder lachen, traurig, ueberrascht, nachdenklich – passend zu deiner Antwort.`+(k?`\n\nDas hast du schon gelernt (nutze es, wenn es passt):\n${k}`:'');
@@ -584,13 +597,18 @@ async function ask(text){
   let wx=null;
   if(!ph&&isWeatherQ(text)){say.textContent='🌦 Ich schaue aufs Wetter …';const pl=wxPlace(text);wx=(pl&&await wetter(pl))||await wetter(cfg.ort);
     if(wx)contents[contents.length-1].parts.push({text:wxText(wx)+'\nBeantworte die Wetterfrage anhand dieser Daten (nicht raten, nicht suchen), kurz und mit praktischem Tipp (z. B. Jacke, Schirm, Glätte).'})}
+  let fp=null;
+  if(!ph&&!wx&&isTransitQ(text)){say.textContent='🚌 Ich schaue in den Fahrplan …';try{fp=await fahrplan(text)}catch(e){}
+    if(fp)contents[contents.length-1].parts.push({text:fpText(fp)+'\nBeantworte die Frage anhand dieser Live-Daten, kurz (nächste 2–3 passende Fahrten bzw. beste Verbindung). Nicht raten.'});
+    else contents[contents.length-1].parts.push({text:'(Live-Fahrplan nicht verfügbar oder Haltestelle unklar. Bitte die Person, die Haltestelle genauer zu nennen, z. B. „Abfahrten ab S Marzahn“ oder „von Alexanderplatz nach Zoo“.)'})}
   if(ph){const last=contents[contents.length-1];last.parts=[{inlineData:{mimeType:'image/jpeg',data:ph.b64}},{text:PHOTO_TASK+'\n\nFrage der Person: '+text}]}
-  const r=await gemini(contents,systemText(),cfg.search&&!wx);
+  const r=await gemini(contents,systemText(),cfg.search&&!wx&&!fp);
   wait.remove();
-  if(r.error&&wx){const am={role:'model',content:'Hier ist das Wetter für '+wx.ort+'. (Gemini war gerade nicht erreichbar, deshalb nur die Daten.)',q:text,wetter:wx};hist.push(am);saveHist();bubble(am);mood('');}
+  if(r.error&&fp){const am={role:'model',content:'Hier sind die Live-Daten. (Gemini war gerade nicht erreichbar.)',q:text,fahrplan:fp};hist.push(am);saveHist();bubble(am);mood('');}
+  else if(r.error&&wx){const am={role:'model',content:'Hier ist das Wetter für '+wx.ort+'. (Gemini war gerade nicht erreichbar, deshalb nur die Daten.)',q:text,wetter:wx};hist.push(am);saveHist();bubble(am);mood('');}
   else if(r.error){bubble({role:'model',content:r.error});hist.pop();saveHist();mood('');say.textContent='Ups!';}
   else{
-    const am={role:'model',content:clean(r.text)||'…',q:text,sources:wx?[]:r.sources,sugg:wx?'':r.sugg,produkt:produkt(r.text)};if(wx)am.wetter=wx;
+    const am={role:'model',content:clean(r.text)||'…',q:text,sources:wx||fp?[]:r.sources,sugg:wx||fp?'':r.sugg,produkt:produkt(r.text)};if(wx)am.wetter=wx;if(fp)am.fahrplan=fp;
     hist.push(am);saveHist();bubble(am);
     mood('happy');say.textContent=r.searchFailed?'Die Internetsuche war gerade gesperrt – ich habe aus meinem Wissen geantwortet.':pick(['Hoffe, das hilft dir!','Noch eine Frage? Immer her damit!','Gern geschehen! 😊']);
     memos(r.text).slice(0,2).forEach(m=>learn(m,'gespraech'));
@@ -778,7 +796,7 @@ function markDirty(id){if(!sync.code)return;if(!sync.dirty.includes(id))sync.dir
 function markDel(id){if(!sync.code)return;sync.dirty=sync.dirty.filter(x=>x!==id);if(!sync.dels.includes(id))sync.dels.push(id);saveSync();syncSoon()}
 let syncT=0,syncing=false;
 function syncSoon(){if(!sync.code)return;clearTimeout(syncT);syncT=setTimeout(syncNow,2500)}
-function stateLocal(){return {xp,look,tagebuch:diary,quiz:ls.get('robby-quiz-best',{}),profil:{name:cfg.name,ort:cfg.ort}}}
+function stateLocal(){return {xp,look,tagebuch:diary,quiz:ls.get('robby-quiz-best',{}),profil:{name:cfg.name,ort:cfg.ort,halt:cfg.halt||''}}}
 async function syncNow(manual){
   if(!sync.code||syncing)return;syncing=true;let ok=true;
   try{
@@ -818,7 +836,7 @@ async function syncNow(manual){
         if(md.length!==rd.length||md.some((e,i)=>!rd[i]||rd[i].ts!==e.ts))up.push({key:'tagebuch',value:{v:md}});
         diary=md;ls.set('robby-tagebuch',diary);
         if(apply.look&&typeof apply.look==='object'){look=Object.assign({wear:[],color:'tuerkis'},apply.look);look.wear=Array.isArray(look.wear)?look.wear.map(String):[];ls.set('robby-look',look);applyLook()}
-        if(apply.profil&&typeof apply.profil==='object'){cfg.name=String(apply.profil.name||'').slice(0,40);cfg.ort=String(apply.profil.ort||'Berlin').slice(0,60);saveCfg()}
+        if(apply.profil&&typeof apply.profil==='object'){cfg.name=String(apply.profil.name||'').slice(0,40);cfg.ort=String(apply.profil.ort||'Berlin').slice(0,60);cfg.halt=String(apply.profil.halt||'').slice(0,60);saveCfg()}
         ls.set('robby-state-ts',stTs);renderMem();
         if(up.length){const w=await sbReq('POST','robby_zustand?on_conflict=code,key',JSON.stringify(up.map(x=>({code:sync.code,key:x.key,value:x.value}))),{Prefer:'resolution=merge-duplicates,return=minimal'});if(w.status<200||w.status>=300)ok=false}
       }else ok=false;
@@ -906,6 +924,46 @@ function wxCard(w){
   const src=document.createElement('span');src.className='src2';src.append('Wetterdaten: ');const l=document.createElement('a');l.href='https://open-meteo.com/';l.target='_blank';l.rel='noopener';l.textContent='Open-Meteo.com';src.append(l,' · Stand '+new Date(n(w.stand)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr');box.append(src);
   return box;
 }
+
+/* ===== Fahrplan (BVG/VBB live, ohne Schlüssel) ===== */
+const TRHOSTS=['https://v6.bvg.transport.rest/','https://v6.vbb.transport.rest/'];
+async function trGet(path){for(const h of TRHOSTS){const r=await getJSON(h+path);if(r)return r}return null}
+const TRRE=/\b(nächste[nrs]?|abfahrt\w*|abfahrten|fährt|fahren|kommt|verbindung\w*|fahrplan|haltestelle|umsteigen)\b|\bvon\s+.+\s+nach\s+/i;
+const isTransitQ=t=>TRRE.test(t)&&/\b(abfahrt\w*|bus|bahn|tram|straßenbahn|s-?bahn|u-?bahn|zug|regio|re\d*|[msux]\d{1,3}|\d{2,3}er|verbindung|haltestelle|bahnhof|fahrplan|von\s+.+\s+nach)\b/i.test(t);
+const PRODUCT={bus:['Bus','#a5027d'],tram:['Tram','#cc0a22'],subway:['U','#115d91'],suburban:['S','#008d4f'],regional:['RE','#e2001a'],express:['ICE','#555'],ferry:['Fähre','#309fd1']};
+function trClean(s){return String(s||'').replace(/[?!.]+$/,'').replace(/\b(fährt|kommt|ab|heute|morgen|jetzt|gleich|bitte|der|die|das|den|nächste[nrs]?|bus|bahn|tram)\b\s*$/gi,'').trim()}
+function trParse(t){let m=t.match(/\bvon\s+(.+?)\s+(?:nach|bis|zum|zur)\s+(.+?)(?:\s+(?:um|ab|heute|morgen)\b.*)?[?!.]*$/i);if(m)return {von:trClean(m[1]),nach:trClean(m[2])};
+  m=t.match(/\b(?:ab|an der|an|am|bei|von|haltestelle|bahnhof|station)\s+((?:S\+U|S|U)?\s*[A-ZÄÖÜ0-9][^?!.,]*)/);if(m)return {ab:trClean(m[1])};return null}
+async function trStop(q){const r=await trGet('locations?query='+encodeURIComponent(q)+'&results=1&poi=false&addresses=false&language=de');const s=Array.isArray(r)&&r[0];return s&&s.id?{id:String(s.id),name:String(s.name)}:null}
+function trWhen(t){const m=t.match(/\bum\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr)?\b/i);const morgen=/\bmorgen\b/i.test(t);if(!m&&!morgen)return '';
+  const d=new Date();if(morgen)d.setDate(d.getDate()+1);if(m){d.setHours(+m[1],+(m[2]||0),0,0)}else d.setHours(7,0,0,0);if(!morgen&&d<Date.now()-6e5)d.setDate(d.getDate()+1);return '&when='+encodeURIComponent(d.toISOString())+'&departure='+encodeURIComponent(d.toISOString())}
+async function fahrplan(text){
+  const p=trParse(text)||(cfg.halt?{ab:cfg.halt}:null);if(!p)return null;const w=trWhen(text);
+  if(p.von){const a=await trStop(p.von),b=await trStop(p.nach);if(!a||!b)return null;
+    const r=await trGet('journeys?from='+encodeURIComponent(a.id)+'&to='+encodeURIComponent(b.id)+'&results=3&language=de&stopovers=false&remarks=false'+w.replace(/&when=[^&]*/,''));
+    if(!r||!Array.isArray(r.journeys))return null;
+    return {typ:'fahrt',von:a.name,nach:b.name,stand:Date.now(),j:r.journeys.slice(0,3).map(j=>(j.legs||[]).map(l=>({w:!!l.walking,l:l.line?String(l.line.name):'',pr:l.line?String(l.line.product||''):'',dir:String(l.direction||''),o:String((l.origin||{}).name||''),d:String((l.destination||{}).name||''),ab:String(l.departure||l.plannedDeparture||''),an:String(l.arrival||l.plannedArrival||''),dl:Number(l.departureDelay)||0,gl:String(l.departurePlatform||'')})))};}
+  const s=await trStop(p.ab);if(!s)return null;
+  const r=await trGet('stops/'+encodeURIComponent(s.id)+'/departures?duration=40&results=14&language=de&remarks=false'+w.replace(/&departure=[^&]*/,''));
+  const deps=r&&(Array.isArray(r)?r:r.departures);if(!Array.isArray(deps))return null;
+  return {typ:'ab',halt:s.name,stand:Date.now(),d:deps.slice(0,14).map(d=>({l:String((d.line||{}).name||''),pr:String((d.line||{}).product||''),dir:String(d.direction||''),t:String(d.when||d.plannedWhen||''),dl:Number(d.delay)||0,gl:String(d.platform||''),x:!!d.cancelled}))};
+}
+const hm=s=>{const d=new Date(s);return isNaN(d)?'–':d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})};
+function fpText(f){if(f.typ==='ab')return 'Live-Abfahrten ab '+f.halt+' (Stand '+hm(f.stand)+'): '+f.d.map(d=>d.l+' Richtung '+d.dir+' um '+hm(d.t)+(d.dl>60?' (+'+Math.round(d.dl/60)+' min)':'')+(d.x?' FÄLLT AUS':'')).join('; ');
+  return 'Verbindungen von '+f.von+' nach '+f.nach+': '+f.j.map((j,i)=>'Option '+(i+1)+': '+j.map(l=>l.w?'Fußweg':l.l+' '+hm(l.ab)+' ab '+l.o+' bis '+l.d+' an '+hm(l.an)).join(' → ')).join(' | ')}
+function badge(l,pr){const s=document.createElement('span');s.className='ln';s.textContent=l||(PRODUCT[pr]||['?'])[0];s.style.background=(PRODUCT[pr]||['','#444'])[1];return s}
+function fpCard(f){const box=document.createElement('div');box.className='fp';const h=document.createElement('h4');
+  if(f.typ==='ab'){h.textContent='🚏 Abfahrten '+String(f.halt).slice(0,60);box.append(h);
+    (f.d||[]).forEach(d=>{const r=document.createElement('div');r.className='dep';const dir=document.createElement('span');dir.textContent=String(d.dir).slice(0,60)+(d.gl?' · Gl. '+String(d.gl).slice(0,6):'');
+      const mn=document.createElement('span');mn.className='mn';const min=Math.round((Date.parse(d.t)-Date.now())/60000);mn.textContent=d.x?'fällt aus':min<=0?'jetzt':min<60?min+' min':hm(d.t);
+      const sm=document.createElement('small');sm.textContent=d.x?'':hm(d.t)+(Number(d.dl)>60?' +'+Math.round(d.dl/60):'');sm.className=Number(d.dl)>60||d.x?'late':'ok';mn.append(sm);if(d.x)mn.classList.add('late');
+      r.append(badge(String(d.l).slice(0,8),d.pr),dir,mn);box.append(r)});
+    if(!(f.d||[]).length){const r=document.createElement('div');r.className='dep';r.textContent='In den nächsten 40 Minuten fährt hier nichts.';box.append(r)}}
+  else{h.textContent='🗺 '+String(f.von).slice(0,40)+' → '+String(f.nach).slice(0,40);box.append(h);
+    (f.j||[]).forEach((j,i)=>{const legs=j.filter(l=>!l.w||l.o!==l.d);if(!legs.length)return;const jt=document.createElement('div');jt.className='jt';
+      const dur=Math.round((Date.parse(legs[legs.length-1].an)-Date.parse(legs[0].ab))/60000);jt.textContent=hm(legs[0].ab)+' → '+hm(legs[legs.length-1].an)+(dur>0?' · '+dur+' min':'')+' · '+Math.max(0,legs.filter(l=>!l.w).length-1)+'× umsteigen';box.append(jt);
+      legs.forEach(l=>{const r=document.createElement('div');r.className='leg';if(l.w){r.textContent='🚶 Fußweg '+hm(l.ab)+'–'+hm(l.an);}else{const tx=document.createElement('span');tx.textContent=hm(l.ab)+' '+String(l.o).slice(0,40)+(l.gl?' (Gl. '+String(l.gl).slice(0,6)+')':'')+' → '+hm(l.an)+' '+String(l.d).slice(0,40);r.append(badge(String(l.l).slice(0,8),l.pr),tx)}box.append(r)})})}
+  const src=document.createElement('span');src.className='src2';src.textContent='Live-Daten: BVG/VBB über transport.rest · Stand '+hm(f.stand)+' Uhr';box.append(src);return box}
 
 /* ===== Foto ===== */
 function clearPhoto(){photo=null;wantEdit=false;$('#photo').hidden=true;document.querySelector('.chat').classList.remove('hasPhoto');q.placeholder='Frag Robby …';$('#pImg').removeAttribute('src');$('#file').value=''}
@@ -1011,7 +1069,7 @@ function closePanels(){let any=false;document.querySelectorAll('.panel').forEach
 window.zurueck=()=>closePanels();
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closePanels));
 function fillSettings(){
-  $('#key').value=cfg.key;$('#optName').value=cfg.name;$('#optOrt').value=cfg.ort;$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
+  $('#key').value=cfg.key;$('#optName').value=cfg.name;$('#optOrt').value=cfg.ort;$('#optHalt').value=cfg.halt||'';$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
   const ml=ls.get('robby-models',{});const mt=Array.isArray(ml)?ml:(ml.text||[]);if(mt.length&&$('#model').options.length<2)fillModels(mt,ml.img||[]);
   if(APP&&APP.version){$('#updBox').hidden=false;$('#updTxt').textContent='Version '+APP.version()}
 }
@@ -1030,7 +1088,8 @@ function updateDot(){$('#dot').classList.toggle('off',!cfg.key);$('#voice').setA
 $('#f').addEventListener('submit',e=>{e.preventDefault();ask(q.value)});
 q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask(q.value)}});
 q.addEventListener('input',()=>{q.style.height='auto';q.style.height=Math.min(q.scrollHeight,140)+'px'});
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#brief')briefing();else if(c==='#quiz')quizStart();else if(c==='#rem'){openPanel('remPanel');renderRems()}else if(c==='#foto'||c==='#edit'){wantEdit=c==='#edit';$('#cam').click()}else ask(c)});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#abfahrt'){if(cfg.halt)ask('Nächste Abfahrten ab '+cfg.halt);else{q.value='Nächste Abfahrten ab ';q.focus();say.textContent='Von welcher Haltestelle? Tipp: In ⚙️ kannst du deine Stamm-Haltestelle speichern.'}}
+  else if(c==='#brief')briefing();else if(c==='#quiz')quizStart();else if(c==='#rem'){openPanel('remPanel');renderRems()}else if(c==='#foto'||c==='#edit'){wantEdit=c==='#edit';$('#cam').click()}else ask(c)});
 $('#clear').addEventListener('click',()=>{stopSpeak();hist=[];saveHist();render();mood('happy');say.textContent=pick(['Neues Gespräch – was möchtest du wissen?','Ich bin bereit!'])});
 async function copy(t){if(APP&&APP.kopieren)return APP.kopieren(t);try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
 log.addEventListener('click',async e=>{
@@ -1068,6 +1127,7 @@ $('#model').addEventListener('change',e=>{cfg.model=e.target.value;saveCfg()});
 $('#imgModel').addEventListener('change',e=>{cfg.imgModel=e.target.value;saveCfg()});
 $('#optName').addEventListener('change',e=>{cfg.name=e.target.value.trim().slice(0,40);saveCfg();touchState('profil')});
 $('#optOrt').addEventListener('change',e=>{cfg.ort=e.target.value.trim().slice(0,60)||'Berlin';saveCfg();touchState('profil')});
+$('#optHalt').addEventListener('change',e=>{cfg.halt=e.target.value.trim().slice(0,60);saveCfg();touchState('profil')});
 $('#optSearch').addEventListener('change',e=>{cfg.search=e.target.checked;saveCfg()});
 $('#optSelf').addEventListener('change',e=>{cfg.self=e.target.checked;saveCfg()});
 $('#optSpeak').addEventListener('change',e=>{cfg.speak=e.target.checked;saveCfg();updateDot()});

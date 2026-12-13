@@ -249,12 +249,14 @@ public class MainActivity extends Activity {
         public void holen(String id, String url) {
             new Thread(() -> {
                 int status = 0; String text = "";
-                boolean erlaubt = url != null && (url.startsWith("https://api.open-meteo.com/") || url.startsWith("https://geocoding-api.open-meteo.com/"));
+                boolean erlaubt = url != null && (url.startsWith("https://api.open-meteo.com/") || url.startsWith("https://geocoding-api.open-meteo.com/")
+                        || url.startsWith("https://v6.bvg.transport.rest/") || url.startsWith("https://v6.vbb.transport.rest/"));
                 if (!erlaubt) { antworten(id, 0, ""); return; }
                 HttpURLConnection c = null;
                 try {
                     c = (HttpURLConnection) new URL(url).openConnection();
                     c.setConnectTimeout(10000); c.setReadTimeout(20000);
+                    c.setRequestProperty("User-Agent", "Robby-App (github.com/robertpahl1987-creator/robby)");
                     status = c.getResponseCode();
                     InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
                     if (in != null) try (BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"))) {
