@@ -446,6 +446,30 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return ""; }
         }
 
+        /* ---- Dauerhafte Sicherung aller Robby-Daten im App-Speicher (übersteht Updates) ---- */
+        @JavascriptInterface
+        public void speichern(String k, String v) {
+            if (k == null || !k.startsWith("robby-")) return;
+            getSharedPreferences("robby_daten", MODE_PRIVATE).edit().putString(k, v).apply();
+        }
+
+        @JavascriptInterface
+        public void loeschen(String k) {
+            if (k == null || !k.startsWith("robby-")) return;
+            getSharedPreferences("robby_daten", MODE_PRIVATE).edit().remove(k).apply();
+        }
+
+        /** Alle gesicherten Daten als JSON-Objekt {schlüssel: wert}. */
+        @JavascriptInterface
+        public String alleDaten() {
+            JSONObject o = new JSONObject();
+            try {
+                for (java.util.Map.Entry<String, ?> e : getSharedPreferences("robby_daten", MODE_PRIVATE).getAll().entrySet())
+                    if (e.getValue() instanceof String) o.put(e.getKey(), e.getValue());
+            } catch (Exception e) { }
+            return o.toString();
+        }
+
         @JavascriptInterface
         public void oeffnen(String url) { if (url != null && url.startsWith("https://")) oeffnenExtern(url); }
 

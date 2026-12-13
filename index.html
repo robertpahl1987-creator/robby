@@ -622,6 +622,16 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
 <script src="vendor/three.min.js"></script>
 <script src="vendor/robby3d.js"></script>
 <script>
+/* ===== Daten-Sicherung: übersteht jedes Update ===== */
+(function(){const A=window.AndroidApp;if(!A||!A.alleDaten)return;
+  try{const nat=JSON.parse(A.alleDaten()||'{}');let wieder=0,neu=0;
+    for(const k in nat){if(k.startsWith('robby-')&&localStorage.getItem(k)===null){localStorage.setItem(k,nat[k]);wieder++}}
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('robby-')&&!(k in nat)){A.speichern(k,localStorage.getItem(k));neu++}}
+    if(wieder)window.__wiederhergestellt=wieder}catch(e){}
+  window.__sichern=(k,v)=>{try{if(String(k).startsWith('robby-'))A.speichern(String(k),String(v))}catch(e){}};
+  window.__entfernen=k=>{try{if(String(k).startsWith('robby-'))A.loeschen(String(k))}catch(e){}};
+})();
+
 {
 const $=s=>document.querySelector(s);
 const log=$('#log'),q=$('#q'),send=$('#send'),fig=$('#robby'),say=$('#say');
@@ -629,7 +639,7 @@ const APP=window.AndroidApp||null;
 const PROF=(()=>{try{return localStorage.getItem('robby-profil')||''}catch(e){return ''}})();
 const PKEY=/^robby-(chat|wissen|xp|lvl|look|tagebuch|quiz-best|stats|badges|pet|state-ts|sync|geb-hint-|brief-date|warn-)/;
 const lsk=k=>PROF&&PKEY.test(k)?k+'@'+PROF:k;
-const ls={get(k,d){try{const v=localStorage.getItem(lsk(k));return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(lsk(k),JSON.stringify(v))}catch(e){}}};
+const ls={get(k,d){try{const v=localStorage.getItem(lsk(k));return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{const s=JSON.stringify(v);localStorage.setItem(lsk(k),s);if(window.__sichern)__sichern(lsk(k),s)}catch(e){}}};
 let PROFILE=ls.get('robby-profile',null);
 const ME=()=>(PROFILE||[]).find(p=>p.id===PROF)||{id:'',name:'',emoji:'🧑',kind:false};
 const KIND=!!ME().kind;
@@ -1219,7 +1229,7 @@ function newCode(){const a='abcdefghjkmnpqrstuvwxyz23456789',r=new Uint32Array(3
 const showCode=c=>c.match(/.{1,4}/g).join('-');
 function syncStart(code){sync={code,last:'1970-01-01T00:00:00Z',dirty:facts.map(f=>f.id),dels:[],at:0};saveSync();renderSync();syncNow(true)}
 function renderSync(err){const on=!!sync.code;$('#syncOff').hidden=on;$('#syncOff').style.display=on?'none':'grid';$('#syncOnBox').hidden=!on;$('#syncOnBox').style.display=on?'grid':'none';
-  $('#syncTxt').textContent=err||(on?'✓ Eingeschaltet – Robbys Wissen, Level, Outfit und Tagebuch sind auf allen verbundenen Geräten gleich.'+(sync.at?' Zuletzt abgeglichen: '+new Date(sync.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.':''):'Schalte den Sync ein, dann teilen sich Handy-App und Webseite ein Gedächtnis. Der Code ist wie ein Passwort – gib ihn niemandem.');
+  $('#syncTxt').textContent=err||(on?'✓ Eingeschaltet – Robbys Wissen, Level, Outfit und Tagebuch sind online gesichert und auf allen verbundenen Geräten gleich. Notiere dir den Code (Code anzeigen), dann bekommst du alles auch nach einer Neuinstallation zurück.'+(sync.at?' Zuletzt abgeglichen: '+new Date(sync.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.':''):'Schalte den Sync ein, dann teilen sich Handy-App und Webseite ein Gedächtnis – und Robbys Wissen ist zusätzlich online gesichert. Der Code ist wie ein Passwort – gib ihn niemandem.');
   $('#syncCode').textContent=on?showCode(sync.code):''}
 $('#syncNew').addEventListener('click',()=>syncStart(newCode()));
 $('#syncJoin').addEventListener('click',()=>{const c=$('#syncIn').value.toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<24){$('#syncTxt').textContent='Der Code ist zu kurz – bitte komplett einfügen.';return}$('#syncIn').value='';syncStart(c)});
@@ -1391,7 +1401,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){petTick()
 async function pinHash(p){if(!p)return '';try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('robby:'+p));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'x'+p.split('').reverse().join('')}}
 function profiles(){if(!PROFILE)PROFILE=[{id:'',name:'',emoji:'🧑',kind:false,pin:''}];return PROFILE}
 const pName=p=>p.id===''?(PROF===''?cfg.name:cfgBaseName)||p.name||'Ich':p.name;
-function profSave(){localStorage.setItem('robby-profile',JSON.stringify(profiles()))}
+function profSave(){const s=JSON.stringify(profiles());localStorage.setItem('robby-profile',s);if(window.__sichern)__sichern('robby-profile',s)}
 function profSet(id,patch){const p=profiles().find(x=>x.id===id);if(p){Object.assign(p,patch);profSave();renderProf()}}
 function renderProf(){const me=ME();$('#profName').textContent=PROFILE&&PROFILE.length>1?'· '+(me.emoji||'🧑')+' '+pName(me):'';
   const g=$('#profList');if(!g)return;g.innerHTML='';profiles().forEach(p=>{const b=document.createElement('button');b.type='button';b.className='tile';
@@ -1406,7 +1416,7 @@ async function profSwitch(p){if(p.id===PROF){closePanels();return}
   const need=p.pin||(KIND&&(profiles().find(x=>x.id==='')||{}).pin&&!p.kind?(profiles().find(x=>x.id==='')||{}).pin:'');
   if(need){pinTarget={p,need};$('#pinAsk').hidden=false;$('#pinFor').textContent='🔒 PIN für '+pName(p)+':';$('#pinIn').value='';$('#pinIn').focus();return}
   doSwitch(p)}
-function doSwitch(p){if(talk.on)talkStop();localStorage.setItem('robby-profil',p.id);sfx('beep');location.reload()}
+function doSwitch(p){if(talk.on)talkStop();localStorage.setItem('robby-profil',p.id);if(window.__sichern)__sichern('robby-profil',p.id);sfx('beep');location.reload()}
 $('#pinGo').addEventListener('click',async()=>{if(!pinTarget)return;if(await pinHash($('#pinIn').value)===pinTarget.need)doSwitch(pinTarget.p);else{$('#pinMsg').textContent='❌ Falsche PIN.';sfx('fehler')}});
 $('#profForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('#pfName').value.trim().slice(0,30);if(!n){$('#pfMsg').textContent='Bitte einen Namen eingeben.';return}
   if(profiles().some(p=>(p.name||'').toLowerCase()===n.toLowerCase())){$('#pfMsg').textContent='Den Namen gibt es schon.';return}
@@ -1414,7 +1424,7 @@ $('#profForm').addEventListener('submit',async e=>{e.preventDefault();const n=$(
   $('#pfName').value='';$('#pfPin').value='';$('#pfKind').checked=false;$('#pfMsg').textContent='✓ Profil für '+n+' angelegt. Tippe es oben an, um zu wechseln.';renderProf()});
 $('#myPinSave').addEventListener('click',async()=>{profiles();profSet(PROF,{pin:await pinHash($('#myPin').value.trim())});$('#myPin').value='';$('#myPinMsg').textContent='✓ Gespeichert.'});
 function profDelete(p){if(!confirmDel(p))return;PROFILE=profiles().filter(x=>x.id!==p.id);profSave();
-  try{Object.keys(localStorage).filter(k=>k.endsWith('@'+p.id)).forEach(k=>localStorage.removeItem(k))}catch(e){}renderProf()}
+  try{Object.keys(localStorage).filter(k=>k.endsWith('@'+p.id)).forEach(k=>{localStorage.removeItem(k);if(window.__entfernen)__entfernen(k)})}catch(e){}renderProf()}
 let delArm='';function confirmDel(p){if(delArm===p.id){delArm='';return true}delArm=p.id;$('#pfMsg').textContent='Nochmal auf „löschen“ bei '+p.name+' tippen, um das Profil mit seinem ganzen Gedächtnis zu löschen.';return false}
 $('#title').addEventListener('click',()=>{openPanel('profPanel');renderProf()});
 function profByName(n){n=String(n).toLowerCase();return profiles().find(p=>String(pName(p)).toLowerCase()===n)}
@@ -1838,7 +1848,7 @@ $('#optWarn').addEventListener('change',e=>{cfg.warn=e.target.checked;saveCfg();
 $('#optSearch').addEventListener('change',e=>{cfg.search=e.target.checked;saveCfg()});
 $('#optSelf').addEventListener('change',e=>{cfg.self=e.target.checked;saveCfg()});
 $('#optSpeak').addEventListener('change',e=>{cfg.speak=e.target.checked;saveCfg();updateDot()});
-$('#wGo').addEventListener('click',async()=>{if(await saveKey($('#wKey').value,$('#wMsg'))){$('#welcome').hidden=true;mood('happy');say.textContent='Danke! Jetzt kann ich richtig denken. Frag mich was!';setTimeout(()=>mood(''),1600)}});
+$('#wGo').addEventListener('click',async()=>{if(await saveKey($('#wKey').value,$('#wMsg'))){$('#welcome').hidden=true;if(!sync.code){ls.set('robby-sync-auto',true);setTimeout(()=>syncStart(newCode()),2000)}mood('happy');say.textContent='Danke! Jetzt kann ich richtig denken. Frag mich was!';setTimeout(()=>mood(''),1600)}});
 $('#updBtn').addEventListener('click',()=>{if(APP&&APP.updateSuchen){$('#updTxt').textContent='Suche nach Update …';APP.updateSuchen()}});
 window.updateStatus=t=>{const [art,v]=String(t).split(':');const map={still:'Update '+v+' wird automatisch installiert, sobald du Robby verlässt.',aktuell:'Version '+v+' – du bist aktuell.',lade:'Neue Version '+v+' wird geladen …',bereit:'Version '+v+' bereit – bitte Installation bestätigen.',erlaubnis:'Update '+v+' da – bitte „Aus dieser Quelle zulassen“ erlauben.',offline:'Version '+v+' – Update-Prüfung gerade nicht möglich.'};$('#updTxt').textContent=map[art]||t;const w=$('#wVer');if(w)w.textContent=map[art]||t};
 window.appWieder=()=>{lastAct=Date.now();if(sync.code)syncNow()};
@@ -1846,7 +1856,9 @@ window.appWieder=()=>{lastAct=Date.now();if(sync.code)syncNow()};
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
 dueCheck();
 renderProf();if(KIND)document.body.classList.add('kind');
-wakeUp();saveStats();petStart();render();offerBriefing();gebHinweis();planGeb();diaryAuto();setTimeout(warnSetup,800);renderSync();if(sync.code)setTimeout(syncNow,1500);renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
+wakeUp();saveStats();petStart();if(cfg.key&&!sync.code&&!ls.get('robby-sync-auto',false)){ls.set('robby-sync-auto',true);setTimeout(()=>{syncStart(newCode());say.textContent='☁️ Ich sichere mein Gedächtnis jetzt automatisch online.'},3000)}
+if(window.__wiederhergestellt)setTimeout(()=>{say.textContent='💾 Mein Gedächtnis ist wieder da – alles gerettet!';face('lachen')},1500);
+render();offerBriefing();gebHinweis();planGeb();diaryAuto();setTimeout(warnSetup,800);renderSync();if(sync.code)setTimeout(syncNow,1500);renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
 if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
 }
