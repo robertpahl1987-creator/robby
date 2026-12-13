@@ -103,6 +103,7 @@ a{color:var(--teal);font-weight:700}
 .mode{display:flex;gap:6px;flex:1}
 #pTxt{display:none}
 .chat.hasPhoto .chips{display:none}
+#brain,#voice,#more,.chips,#modes,#presets{display:none!important}
 .mode{flex-wrap:wrap}
 .mode button{border:2px solid var(--ink);background:var(--soft);border-radius:12px;padding:0 8px;min-height:38px;font-weight:700;font-size:13px}
 .mode button[aria-pressed=true]{background:var(--teal);color:#fff}
@@ -272,7 +273,7 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
     <button type="button" class="icon" id="cam" title="Foto machen oder auswählen">📷</button>
     <input type="file" id="file" accept="image/*" hidden>
     <button type="button" class="icon" id="mic" title="Frage sprechen" hidden>🎤</button>
-    <textarea id="q" rows="1" placeholder="Frag Robby …" aria-label="Deine Frage"></textarea>
+    <textarea id="q" rows="1" placeholder="Frag Robby – oder schick ein Foto 📷" aria-label="Deine Frage"></textarea>
     <button id="send">Fragen</button>
   </form>
   <p class="note" id="note">Robby kann sich irren – bei wichtigen Dingen lieber nachprüfen.</p>
@@ -595,7 +596,7 @@ let hist=ls.get('robby-chat',[]);
 const saveHist=()=>{const h=hist.slice(-40);let n=0;for(let i=h.length-1;i>=0;i--)if(h[i].img&&++n>8)h[i]=Object.assign({},h[i],{img:undefined});ls.set('robby-chat',h)};
 function mood(m){fig.classList.remove('thinking','talking','happy','searching');if(m)fig.classList.add(m)}
 const cleanTxt=t=>t.replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ');
-const clean=t=>{t=t.replace(/^\s*#(PRODUKT|ERINNERUNG|STIMMUNG|GEBURTSTAG):.*$/gm,'');const i=t.search(/^#MERKE:/m);if(i>=0)t=t.slice(0,i);
+const clean=t=>{t=t.replace(/^\s*#(PRODUKT|ERINNERUNG|STIMMUNG|GEBURTSTAG|AKTION|OUTFIT|AUSGABE):.*$/gm,'');const i=t.search(/^#MERKE:/m);if(i>=0)t=t.slice(0,i);
   return t.split(/(```[\s\S]*?(?:```|$))/).map((p,k)=>k%2?p:cleanTxt(p)).join('').trim()};
 const produkt=t=>{const m=t.match(/#PRODUKT:\s*([^\n]+)/);return m?m[1].trim().slice(0,80):''};
 const memos=t=>[...t.matchAll(/#MERKE:\s*([^\n]+)/g)].map(m=>m[1].trim());
@@ -633,13 +634,38 @@ Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätz
 Programmieren: Wenn die Person Code möchte, bist du ein erfahrener Programmierer. Schreibe vollständigen, lauffähigen Code in einem Codeblock mit Sprachangabe (\`\`\`html, \`\`\`python, \`\`\`javascript …), keine Platzhalter wie "…". Webseiten, Spiele und Tools baust du als EINE eigenständige HTML-Datei (CSS und JavaScript eingebettet, keine externen Bilder), schön gestaltet, fürs Handy bedienbar, mit hochwertiger, detailreicher Grafik (Canvas/SVG). Erkläre vorher in 1–2 Sätzen, was der Code macht, und danach kurz, wie man ihn benutzt. Bei Änderungswünschen gib wieder den kompletten Code aus. Die Längenbegrenzung gilt für Code nicht. Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Live-Fahrplandaten (BVG/VBB) und Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
+Was du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Fotos erkennen (Produkt + wo kaufen), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
+Aktionen: Möchte die Person eine dieser Ansichten oder Funktionen, schreibe am Ende genau eine Zeile "#AKTION: briefing" bzw. quiz:englisch, quiz:allgemein, quiz:berlin, quiz:wissen, spar, geburtstage, tagebuch, karten, kleiderschrank, gedaechtnis, erinnerungen, einstellungen, lernen, vorlesen, leise.
+Outfit: Soll Robby etwas anziehen oder die Farbe wechseln, schreibe "#OUTFIT: <Teil oder Farbe>" (Teile: ${OUTFITS.map(o=>o.name+(level()<o.lvl?' (ab Level '+o.lvl+')':'')).join(', ')}; Farben: ${COLORS.map(c=>c.name).join(', ')}; "ohne" = alles ausziehen).
+Ausgaben: Erzählt die Person, dass sie etwas bezahlt hat (z. B. „20 € bei Rewe“), schreibe "#AUSGABE: Laden | Betrag | Kategorie" (Kategorien: ${KATS.join(', ')}).
+Fotos: Möchte die Person etwas mit einem Foto, sag ihr, sie soll unten auf 📷 tippen (für Bildbearbeitung vorher reinschreiben, was geändert werden soll).
 Geburtstage: Nennt die Person einen Geburtstag (z. B. „Christin hat am 5.3. Geburtstag“), bestätige kurz und schreibe am Ende "#GEBURTSTAG: Name | TT.MM.JJJJ" (Jahr weglassen, wenn unbekannt: "TT.MM."). Bekannte Geburtstage: ${getGeb().map(g=>g.name+' '+g.tag+'.'+g.monat+'.'+(g.jahr||'')).join(', ')||'keine'}.
 Schreibe als allerletzte Zeile "#STIMMUNG: froh" oder lachen, traurig, ueberrascht, nachdenklich – passend zu deiner Antwort.`+(k?`\n\nDas hast du schon gelernt (nutze es, wenn es passt):\n${k}`:'');
 }
 
 let busy=false,lastAct=Date.now();
-let photo=null,wantMode='find'; // {b64, thumb}
+let photo=null,wantMode='auto'; // {b64, thumb}
 const PHOTO_Q='Was ist das auf meinem Foto?';
+const EDITRE=/\b(mach(e)?|mal(e)?|zeichne|entfern\w*|lösch\w*|ändere|änder|füg\w*|setz\w*|verwandle|färb\w*|bearbeite|verbesser\w*|schärf\w*|retusch\w*|hintergrund|als (comic|gemälde|zeichnung|anime|cartoon)|im stil|schwarz-?weiß|hell(er)?|dunkler)\b/i;
+const BRIEF_TASK=`Die Person hat einen Brief oder ein Dokument fotografiert. Erkläre in einfachen Worten:
+1. Von wem ist das und worum geht es (2–3 Sätze)?
+2. Was muss die Person tun – und bis wann (Fristen, Beträge, Aktenzeichen fett hervorheben ist NICHT erlaubt, nur klar nennen)?
+3. Ist etwas dringend oder wichtig? Gibt es Risiken, wenn man nichts tut?
+4. Robbys Tipp (z. B. wen man anrufen kann, was man aufheben sollte).
+Wenn sinnvoll, schreibe Fristen als #ERINNERUNG-Zeile (ein paar Tage vor Ablauf). Keine #PRODUKT-Zeile.`;
+async function photoRoute(ph,text){
+  if(text&&EDITRE.test(text)&&!/\?\s*$/.test(text))return 'edit';
+  if(/übersetz|translate|was steht da|was heißt/i.test(text))return 'tr';
+  if(/kassenbon|bon\b|quittung|beleg|einkauf/i.test(text))return 'bon';
+  if(text)return 'find';
+  say.textContent='📷 Mal sehen, was das ist …';mood('thinking');
+  const r=await gemini([{role:'user',parts:[{inlineData:{mimeType:'image/jpeg',data:ph.b64}},{text:'Was zeigt dieses Foto hauptsächlich? Antworte NUR mit einem Wort: KASSENBON (Kassenzettel/Rechnung vom Einkauf), FREMDTEXT (Schild, Speisekarte, Verpackung oder Text in einer Fremdsprache), BRIEF (deutscher Brief, Bescheid, Rechnung oder Dokument), OBJEKT (alles andere).'}]}],'Du klassifizierst Fotos und antwortest mit genau einem Wort.',false);
+  const w=String(r.text||'').toUpperCase();
+  if(w.includes('KASSENBON'))return 'bon';
+  if(w.includes('FREMDTEXT'))return 'tr';
+  if(w.includes('BRIEF')){ph.task=BRIEF_TASK;ph.q='Was steht in diesem Brief und was muss ich tun?';return 'find'}
+  return 'find';
+}
 const TR_TASK=lang=>`Die Person hat ein Foto mit Text geschickt (z. B. Schild, Speisekarte, Verpackung, Brief). Aufgabe:
 1. Erkenne die Sprache.
 2. Übersetze ALLEN lesbaren Text vollständig ins ${String(lang).replace(/^(auf|ins|in)\s+/i,'')||'Deutsch'} – bei Speisekarten Gericht für Gericht mit Preis, bei Schildern Zeile für Zeile. Format: "Original → Übersetzung" pro Zeile, wenn sinnvoll.
@@ -652,13 +678,54 @@ const PHOTO_TASK=`Die Person hat ein Foto geschickt. Erkenne das Hauptobjekt so 
 4. Ein kurzer Robbys Tipp (z. B. worauf man beim Kauf achten sollte oder eine günstigere Alternative).
 Wenn du dir unsicher bist, sag es und nenne die 2 wahrscheinlichsten Möglichkeiten. Ist es kein kaufbares Ding (z. B. Tier, Pflanze, Gebäude), erkläre es stattdessen und gib passende Infos.
 Schreibe ganz am Ende, vor eventuellen #MERKE-Zeilen, eine Zeile "#PRODUKT: <kurzer Suchbegriff zum Kaufen, z. B. Marke + Modell>", wenn es etwas Kaufbares ist.`;
+const INTENTS=[
+ [/^(\W*)(briefing|morgen-?briefing|was steht heute an|tagesüberblick)\W*$/i,'briefing'],
+ [/\b(quiz|abfragen|frag mich ab|vokabeltest)\b/i,'quiz'],
+ [/\b(haushaltsbuch|spar-?wächter|meine ausgaben|ausgaben (anzeigen|zeigen)|wie ?viel (habe|hab) ich .{0,30}ausgegeben)\b/i,'spar'],
+ [/\b(geburtstage? (anzeigen|zeigen|liste)|zeig.{0,15}geburtstage|welche geburtstage|geburtstagsliste)\b/i,'geburtstage'],
+ [/\b(tagebuch)\b/i,'tagebuch'],
+ [/\b(wissenskarten|karten zeigen)\b/i,'karten'],
+ [/\b(kleiderschrank|outfits? (zeigen|anzeigen|ansehen)|was kann ich (dir )?anziehen)\b/i,'kleiderschrank'],
+ [/\b(zeig.{0,20}gedächtnis|gedächtnis (öffnen|anzeigen|zeigen)|sync|synchronis\w*|sync-?code)\b/i,'gedaechtnis'],
+ [/\b(meine erinnerungen|erinnerungen (anzeigen|zeigen|liste)|welche erinnerungen)\b/i,'erinnerungen'],
+ [/\b(einstellungen|api-?schlüssel|gemini-?schlüssel)\b/i,'einstellungen'],
+ [/^(\W*)(neues gespräch|chat (leeren|löschen)|von vorne)\W*$/i,'neu'],
+ [/^(\W*)(lies (das|es) vor|vorlesen an|sprich mit mir)\W*$/i,'vorlesen'],
+ [/^(\W*)(leise|nicht mehr vorlesen|vorlesen aus)\W*$/i,'leise'],
+ [/^(\W*)(lern (etwas|was)( neues)?|bring dir (was|etwas) bei)\W*$/i,'lernen']];
+function quizKind(t){return /englisch|vokabel/i.test(t)?'englisch':/berlin|verkehr|bvg/i.test(t)?'berlin':/wissen|gelernt/i.test(t)?'wissen':'allgemein'}
+function doAction(a,t){a=String(a||'').toLowerCase().trim();const say2=s=>{bubble({role:'model',content:s})};
+  if(a==='briefing')return briefing(),true;
+  if(a.startsWith('quiz')){const k=a.split(':')[1]||quizKind(t||'');say2('🎯 Los geht\'s mit dem Quiz!');quizStart();quizLoad(['englisch','berlin','wissen','allgemein'].includes(k)?k:'allgemein');return true}
+  if(a==='spar'){say2('💶 Hier ist dein Haushaltsbuch.');openPanel('sparPanel');spMonth=new Date();spMonth.setDate(1);renderSpar();return true}
+  if(a==='geburtstage'){say2('🎂 Hier sind die Geburtstage.');openPanel('gebPanel');renderGeb();return true}
+  if(a==='tagebuch'){say2('📔 Mein Tagebuch:');openPanel('diaryPanel');renderDiary();return true}
+  if(a==='karten'){say2('📇 Meine Wissenskarten:');cardsOpen();return true}
+  if(a==='kleiderschrank'){say2('👕 Mein Kleiderschrank:');openPanel('wardPanel');renderWardrobe();return true}
+  if(a==='gedaechtnis'){say2('🧠 Mein Gedächtnis – hier kannst du auch den Sync für alle Geräte einschalten.');openPanel('mem');return true}
+  if(a==='erinnerungen'){say2('⏰ Deine Erinnerungen:');openPanel('remPanel');renderRems();return true}
+  if(a==='einstellungen'){openPanel('set');return true}
+  if(a==='neu'){$('#clear').click();return true}
+  if(a==='vorlesen'){cfg.speak=true;saveCfg();updateDot();say2('🔊 Okay, ich lese ab jetzt vor.');return true}
+  if(a==='leise'){cfg.speak=false;saveCfg();stopSpeak();say2('🔇 Okay, ich bin leise.');return true}
+  if(a==='lernen'){say2('📚 Ich recherchiere etwas Neues …');selfLearn(true);return true}
+  return false}
+function outfitTags(t){const m=t.match(/#OUTFIT:\s*([^\n]+)/);if(!m)return;const v=m[1].toLowerCase();let ch=false;
+  OUTFITS.forEach(o=>{if(v.includes(o.id)||v.includes(o.name.toLowerCase())){if(level()>=o.lvl){if(!look.wear.includes(o.id)){if(o.kopf)look.wear=look.wear.filter(x=>!(OUTFITS.find(y=>y.id===x)||{}).kopf);look.wear.push(o.id)}ch=true}}});
+  if(/ohne|alles aus|ausziehen/.test(v)){look.wear=[];ch=true}
+  COLORS.forEach(c=>{if(v.includes(c.id)||v.includes(c.name.toLowerCase())){if(level()>=c.lvl){look.color=c.id;ch=true}}});
+  if(ch){ls.set('robby-look',look);touchState('look');applyLook();mood('happy')}}
+function ausgabeTags(t){[...t.matchAll(/#AUSGABE:\s*([^|\n]+)\|\s*([\d.,]+)\s*(?:\|\s*([^\n|]+))?/g)].forEach(m=>{const b=parseFloat(m[2].replace(/\.(?=\d{3})/g,'').replace(',','.'));if(!(b>0))return;
+  const k=KATS.find(x=>x.toLowerCase()===String(m[3]||'').trim().toLowerCase())||'Sonstiges';setBons(getBons().concat({id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),laden:m[1].trim().slice(0,60),datum:new Date().toISOString().slice(0,10),summe:Math.round(b*100)/100,pos:[],kat:k}))})}
 async function ask(text){
   text=text.trim();const ph=photo;if((!text&&!ph)||busy)return;lastAct=Date.now();
   if(!cfg.key){openPanel('welcome');return}
+  if(!ph&&text.length<80){const it=INTENTS.find(([re])=>re.test(text));if(it){const um={role:'user',content:text,ts:Date.now()};hist.push(um);bubble(um);saveHist();q.value='';if(doAction(it[1]==='quiz'?'quiz:'+quizKind(text):it[1],text))return}}
+  if(ph&&ph.mode==='auto'){photo=null;ph.mode=await photoRoute(ph,text);photo=ph}
   if(ph&&ph.mode==='edit')return editImage(text,ph);
   if(ph&&ph.mode==='bon')return processBon(ph,text);
   if(ph&&ph.mode==='tr'){const lang=text.trim()||'Deutsch';text='Übersetze den Text auf dem Foto ins '+lang.replace(/^(auf|ins|in)\s+/i,'');ph.task=TR_TASK(lang)}
-  if(!text)text=PHOTO_Q;
+  if(!text)text=(ph&&ph.q)||PHOTO_Q;
   busy=true;send.disabled=true;q.value='';q.style.height='';clearPhoto();
   const um={role:'user',content:(ph?'📷 ':'')+text,ts:Date.now()};if(ph)um.img=ph.thumb;hist.push(um);bubble(um);saveHist();
   const wait=bubble({role:'model',content:cfg.search?'🔎 Ich denke nach und schaue nach …':'Ich denke nach …'});
@@ -683,7 +750,7 @@ async function ask(text){
     hist.push(am);saveHist();bubble(am);
     mood('happy');say.textContent=r.searchFailed?'Die Internetsuche war gerade gesperrt – ich habe aus meinem Wissen geantwortet.':pick(['Hoffe, das hilft dir!','Noch eine Frage? Immer her damit!','Gern geschehen! 😊']);
     memos(r.text).slice(0,2).forEach(m=>learn(m,'gespraech'));
-    reminderTags(r.text);gebTags(r.text);face(stimmung(r.text)||'froh');
+    reminderTags(r.text);gebTags(r.text);outfitTags(r.text);ausgabeTags(r.text);{const ac=r.text.match(/#AKTION:\s*([\w:]+)/);if(ac)setTimeout(()=>doAction(ac[1],text),600)}face(stimmung(r.text)||'froh');
     if(cfg.speak)speak(am.content);
   }
   busy=false;send.disabled=false;lastAct=Date.now();setTimeout(()=>{if(!busy&&!speaking)mood('')},1800);
@@ -1199,7 +1266,7 @@ function fpCard(f){const box=document.createElement('div');box.className='fp';co
   const src=document.createElement('span');src.className='src2';src.textContent='Live-Daten: BVG/VBB über transport.rest · Stand '+hm(f.stand)+' Uhr';box.append(src);return box}
 
 /* ===== Foto ===== */
-function clearPhoto(){photo=null;wantMode='find';$('#photo').hidden=true;document.querySelector('.chat').classList.remove('hasPhoto');q.placeholder='Frag Robby …';$('#pImg').removeAttribute('src');$('#file').value=''}
+function clearPhoto(){photo=null;wantMode='auto';$('#photo').hidden=true;document.querySelector('.chat').classList.remove('hasPhoto');q.placeholder='Frag Robby – oder schick ein Foto 📷';$('#pImg').removeAttribute('src');$('#file').value=''}
 function shrink(img,max,q){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');
   c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 $('#cam').addEventListener('click',()=>{if(!cfg.key){openPanel('welcome');return}$('#file').click()});
@@ -1209,7 +1276,7 @@ $('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[
     setPhoto(big,thumb,wantMode)};
   img.onerror=()=>{URL.revokeObjectURL(url);say.textContent='Das Bild konnte ich nicht öffnen.'};img.src=url});
 $('#pDel').addEventListener('click',clearPhoto);
-window.appFoto=async src=>{try{const im=await loadImg(src);setPhoto(shrink(im,1600,.85),shrink(im,360,.7),'find')}catch(e){}};
+window.appFoto=async src=>{try{const im=await loadImg(src);setPhoto(shrink(im,1600,.85),shrink(im,360,.7),'auto')}catch(e){}};
 window.appAktion=a=>{closePanels();if(a==='tippen')q.focus()};
 const PRESETS=['Hintergrund entfernen (weiß)','Bild verbessern, schärfer und heller','Als Comic zeichnen','Als Ölgemälde','Lustigen Hut aufsetzen','Winterlandschaft daraus machen','In Schwarz-Weiß, edel'];
 $('#presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" data-p="${i}">${p}</button>`).join('');
@@ -1217,12 +1284,12 @@ $('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if
 const MODES=[['find','🔍 Was ist das?'],['edit','🎨 Malen'],['tr','🗣 Übersetzen'],['bon','🧾 Kassenbon']];
 $('#modes').innerHTML=MODES.map(([k,l])=>`<button type="button" data-m="${k}" aria-pressed="false">${l}</button>`).join('');
 $('#modes').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(b)setMode(b.dataset.m)});
-function setMode(m){if(!photo)return;photo.mode=m;document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+function setMode(m){if(!photo)return;if(m==='auto'){photo.mode='auto';return}photo.mode=m;document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
   $('#presets').hidden=m!=='edit';
   q.placeholder={edit:'Was ändern?',tr:'In welche Sprache? (sonst Deutsch)',bon:'Optional: Notiz zum Einkauf',find:'Deine Frage …'}[m]||'Deine Frage …';}
 function setPhoto(big,thumb,mode){photo={b64:big.split(',')[1],thumb};$('#pImg').src=thumb;$('#photo').hidden=false;document.querySelector('.chat').classList.add('hasPhoto');setMode(mode);
-  mood('happy');say.textContent={edit:'Ich hol meinen Pinsel! Was soll ich ändern? 🎨',tr:'Ich übersetze das gleich für dich! 🗣',bon:'Ich lese den Kassenbon … 🧾',find:'Oh, ein Foto! Was möchtest du darüber wissen?'}[mode];setTimeout(()=>mood(''),1500);
-  if(mode==='bon'||mode==='tr')ask('');else q.focus()}
+  mood('happy');say.textContent='📷 Ich schaue mir das Foto an …';setTimeout(()=>mood(''),1500);
+  ask(q.value)}
 
 /* ===== Bildbearbeitung ===== */
 const outs={};
