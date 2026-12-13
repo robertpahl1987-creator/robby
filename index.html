@@ -37,6 +37,10 @@ a{color:var(--teal);font-weight:700}
 .bar{height:12px;border-radius:99px;background:var(--soft);border:2px solid var(--ink);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--teal);transition:width .6s}
 .lvl small{font-size:14px;font-weight:600}
+.pet{display:grid;grid-template-columns:auto 1fr auto 1fr auto 1fr;gap:4px 6px;align-items:center;font-size:14px}
+.pb{height:9px;border-radius:5px;background:var(--soft);border:1.5px solid var(--ink);overflow:hidden}
+.pb i{display:block;height:100%;background:#2fbf71;transition:width .8s,background .8s}
+.pb i.low{background:#ff4f5e}.pb i.mid{background:#ffb703}
 .learnfx{animation:pop .6s}@keyframes pop{40%{transform:scale(1.06)}}
 .blink{animation:blink 4.5s infinite;transform-origin:center;transform-box:fill-box}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
@@ -102,6 +106,7 @@ a{color:var(--teal);font-weight:700}
 .qa button.ok{background:#2fbf71;color:#fff}.qa button.no{background:var(--acc);color:#fff}
 .qprog{height:10px;border-radius:99px;background:var(--soft);overflow:hidden}.qprog i{display:block;height:100%;background:var(--teal)}
 .big{font-family:"Fredoka",sans-serif;font-size:22px;line-height:1.25}
+.traurig #brows{opacity:1}
 .talking #mouth{animation:talk .22s infinite alternate;transform-origin:center;transform-box:fill-box}
 @keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
 .happy #arm{animation:wave .5s 3 alternate;transform-origin:262px 205px}
@@ -348,7 +353,12 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
 
   <h1>Robby</h1>
   <p>Dein Helfer für Fragen, Ideen und Tipps – mit Internet-Suche und Gedächtnis.</p>
-  <div class="lvl"><b id="lvl">Wissenslevel 1</b><div class="bar"><i id="bar"></i></div><small id="lvlTxt">0 Dinge gelernt</small></div>
+  <div class="lvl"><b id="lvl">Wissenslevel 1</b><div class="bar"><i id="bar"></i></div><small id="lvlTxt">0 Dinge gelernt</small>
+    <div class="pet" id="pet" title="So geht es Robby">
+      <span>⚡</span><div class="pb"><i id="pE"></i></div>
+      <span>😊</span><div class="pb"><i id="pL"></i></div>
+      <span>🍎</span><div class="pb"><i id="pH"></i></div>
+    </div><small id="petTxt"></small></div>
 </section>
 
 <section class="chat" aria-label="Chat mit Robby">
@@ -740,7 +750,7 @@ Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätz
 Programmieren: Wenn die Person Code möchte, bist du ein erfahrener Programmierer. Schreibe vollständigen, lauffähigen Code in einem Codeblock mit Sprachangabe (\`\`\`html, \`\`\`python, \`\`\`javascript …), keine Platzhalter wie "…". Webseiten, Spiele und Tools baust du als EINE eigenständige HTML-Datei (CSS und JavaScript eingebettet, keine externen Bilder), schön gestaltet, fürs Handy bedienbar, mit hochwertiger, detailreicher Grafik (Canvas/SVG). Erkläre vorher in 1–2 Sätzen, was der Code macht, und danach kurz, wie man ihn benutzt. Bei Änderungswünschen gib wieder den kompletten Code aus. Die Längenbegrenzung gilt für Code nicht. Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Live-Fahrplandaten (BVG/VBB) und Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
-Was du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Offline-Haltestellenliste und Offline-Wörterbuch Deutsch↔Englisch, Handy-Kalender (Termine lesen, nur in der App), Fotos erkennen (Produkt + wo kaufen), 3D-Druck-Doktor (Foto vom Druck → Fehler und Lösung), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
+Dein Befinden (Haustier-Modus): Energie ${pet.e}/100, Laune ${pet.l}/100, Wissenshunger ${pet.h}/100 – lass das manchmal charmant einfließen (z. B. „Mmh, lecker Wissen!“), aber nicht in jeder Antwort.\nWas du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Offline-Haltestellenliste und Offline-Wörterbuch Deutsch↔Englisch, Handy-Kalender (Termine lesen, nur in der App), Fotos erkennen (Produkt + wo kaufen), 3D-Druck-Doktor (Foto vom Druck → Fehler und Lösung), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
 Aktionen: Möchte die Person eine dieser Ansichten oder Funktionen, schreibe am Ende genau eine Zeile "#AKTION: briefing" bzw. quiz:englisch, quiz:allgemein, quiz:berlin, quiz:wissen, spar, geburtstage, tagebuch, karten, kleiderschrank, gedaechtnis, erinnerungen, einstellungen, lernen, vorlesen, leise, tanzen, feiern, musik, musikaus, abzeichen.
 Outfit: Soll Robby etwas anziehen oder die Farbe wechseln, schreibe "#OUTFIT: <Teil oder Farbe>" (Teile: ${OUTFITS.map(o=>o.name+(level()<o.lvl?' (ab Level '+o.lvl+')':'')).join(', ')}; Farben: ${COLORS.map(c=>c.name).join(', ')}; "ohne" = alles ausziehen).
 Ausgaben: Erzählt die Person, dass sie etwas bezahlt hat (z. B. „20 € bei Rewe“), schreibe "#AUSGABE: Laden | Betrag | Kategorie" (Kategorien: ${KATS.join(', ')}).
@@ -848,9 +858,9 @@ function ausgabeTags(t){[...t.matchAll(/#AUSGABE:\s*([^|\n]+)\|\s*([\d.,]+)\s*(?
 async function ask(text){
   text=text.trim();const ph=photo;if((!text&&!ph)||busy)return;lastAct=Date.now();
   if(!cfg.key){openPanel('welcome');return}
-  {const h=new Date().getHours();stat('fragen');if(h<5)stat('nacht');else if(h<6)stat('frueh')}
+  feed('frage');{const h=new Date().getHours();stat('fragen');if(h<5)stat('nacht');else if(h<6)stat('frueh')}
   if(!ph&&text.length<80){const it=INTENTS.find(([re])=>re.test(text));if(it){const um={role:'user',content:text,ts:Date.now()};hist.push(um);bubble(um);saveHist();q.value='';sfx('senden');if(doAction(it[1]==='quiz'?'quiz:'+quizKind(text):it[1],text))return}}
-  if(ph){stat('fotos')}
+  if(ph){stat('fotos');feed('foto')}
   if(ph&&ph.mode==='auto'){photo=null;ph.mode=await photoRoute(ph,text);photo=ph}
   if(ph&&ph.mode==='edit')return editImage(text,ph);
   if(ph&&ph.mode==='bon')return processBon(ph,text);
@@ -984,7 +994,7 @@ function confetti(){const g=document.getElementById('confetti');if(!g)return;g.i
     r.setAttribute('class','cf');r.style.setProperty('--dx',(Math.random()*80-40)+'px');r.style.setProperty('--r',(Math.random()*720-360)+'deg');r.style.animationDelay=(Math.random()*.8)+'s';g.append(r)}
   setTimeout(()=>{g.innerHTML=''},3800)}
 function feiern(){anim('party',2600);confetti();if(typeof sfx==='function')sfx('fanfare')}
-function tanzen(ms){anim('dance',ms||4000);stat('tanz');if(cfg.music)musicOn(true,'musik_party')}
+function tanzen(ms){anim('dance',ms||4000);stat('tanz');feed('tanz');if(cfg.music)musicOn(true,'musik_party')}
 let idleT=0;function wakeUp(){const h=new Date().getHours();if(!(h>=22||h<5))fig.classList.remove('sleepy');clearTimeout(idleT);idleT=setTimeout(()=>{if(!busy&&!speaking)fig.classList.add('sleepy')},5*60e3)}
 ['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,wakeUp,{passive:true}));
 const stimmung=t=>{const m=t.match(/#STIMMUNG:\s*(\S+)/);return m?m[1]:''};
@@ -1025,7 +1035,7 @@ function quizShow(){const q=quiz.qs[quiz.i];QB().innerHTML='';
   q.a.forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x.t;b.addEventListener('click',()=>quizAnswer(b,x,box,q));box.append(b)});
   QB().append(pr,n,f,box)}
 function quizAnswer(b,x,box,q){if(box.dataset.done)return;box.dataset.done=1;
-  [...box.children].forEach((c,i)=>{if(q.a[i].ok)c.classList.add('ok')});if(!x.ok)b.classList.add('no');else quiz.ok++;
+  [...box.children].forEach((c,i)=>{if(q.a[i].ok)c.classList.add('ok')});if(!x.ok)b.classList.add('no');else{quiz.ok++;feed('quiz')}
   face(x.ok?'lachen':'ueberrascht');say.textContent=x.ok?pick(['Richtig! 🎉','Super!','Genau so!']):pick(['Knapp daneben!','Fast!','Nicht schlimm – weiter geht\'s!']);
   const e=document.createElement('p');e.textContent=(x.ok?'✅ ':'❌ ')+q.e;const nx=document.createElement('button');nx.className='btn dark';nx.textContent=quiz.i+1<quiz.qs.length?'Weiter':'Ergebnis';
   nx.addEventListener('click',()=>{quiz.i++;if(quiz.i<quiz.qs.length)quizShow();else quizEnd()});QB().append(e,nx);nx.focus()}
@@ -1117,6 +1127,7 @@ async function syncNow(manual){
         const loc=stateLocal(),up=[],apply={};
         const newer=(k,v)=>{const rt=(rem[k]&&rem[k].t)||0,lt=stTs[k]||0;if(rt>lt){apply[k]=rem[k].v;stTs[k]=rt}else if(lt>rt||!rem[k])up.push({key:k,value:{t:lt||1,v}})};
         newer('look',loc.look);newer('profil',loc.profil);
+        {const rp=rem.pet&&rem.pet.v;if(rp&&Number(rp.last)>pet.last+60000){pet=Object.assign(pet,{e:+rp.e||pet.e,l:+rp.l||pet.l,h:+rp.h||pet.h,last:+rp.last});ls.set('robby-pet',pet);petRender()}else if(!rp||pet.last>Number(rp.last)+60000)up.push({key:'pet',value:{v:{e:pet.e,l:pet.l,h:pet.h,last:pet.last}}})}
         const rx=Number(rem.xp&&rem.xp.v)||0;if(rx>xp){xp=rx;ls.set('robby-xp',xp)}else if(xp>rx)up.push({key:'xp',value:{v:xp}});
         const rq=(rem.quiz&&rem.quiz.v)||{},q={...rq};let qd=!rem.quiz;Object.entries(loc.quiz).forEach(([k,v])=>{if(!(q[k]>=v)){q[k]=v;qd=true}});ls.set('robby-quiz-best',q);if(qd)up.push({key:'quiz',value:{v:q}});
         const rd=Array.isArray(rem.tagebuch&&rem.tagebuch.v)?rem.tagebuch.v:[],byDay={};
@@ -1288,6 +1299,30 @@ let pendingKal='';
 function termine(tage){if(!cfg.kal||!kalOk())return [];try{return JSON.parse(APP.termine(tage||7)).map(e=>({t:String(e.t),a:Number(e.a),e:Number(e.e),g:!!e.g,o:String(e.o||'')}))}catch(e){return []}}
 function termText(list){return list.map(e=>{const d=new Date(e.a);return d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})+' '+(e.g?'ganztägig':d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+'–'+new Date(e.e).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))+': '+e.t+(e.o?' ('+e.o+')':'')}).join('\n')}
 const KALRE=/\b(termin\w*|kalender|was steht (heute|morgen|an|diese woche)|was hab(e)? ich (heute|morgen|diese woche|am \w+)|wann muss ich|hab(e)? ich (heute|morgen) (zeit|was vor)|frei\b|dienst\b|schicht\b)/i;
+
+/* ===== Haustier-Modus ===== */
+let pet=Object.assign({e:80,l:80,h:30,last:Date.now(),seen:Date.now()},ls.get('robby-pet',{}));
+const clamp=v=>Math.max(0,Math.min(100,Math.round(v)));
+function petSave(){pet.e=clamp(pet.e);pet.l=clamp(pet.l);pet.h=clamp(pet.h);ls.set('robby-pet',pet);petRender();if(typeof syncSoon==='function')syncSoon()}
+function petTick(now){now=now||Date.now();const hrs=(now-pet.last)/36e5;if(hrs<=0)return;
+  let nacht=0;for(let t=pet.last;t<now;t+=36e5){const h=new Date(t).getHours();if(h>=22||h<6)nacht+=Math.min(1,(now-t)/36e5)}
+  pet.e+=nacht*8-(hrs-nacht)*2.5;pet.l-=Math.min(hrs,72)*.8;pet.h+=Math.min(hrs,48)*2;pet.last=now}
+function petRender(){if(pet.l<30&&$('#browL')&&!faceT){$('#browL').setAttribute('d','M112 78 q18 -2 34 8');$('#browR').setAttribute('d','M174 86 q16 -10 34 -8')}
+  const s=(id,v,inv)=>{const el=document.getElementById(id);if(!el)return;el.style.width=v+'%';const bad=inv?v>70:v<30,mid=inv?v>45:v<55;el.className=bad?'low':mid?'mid':''};
+  s('pE',pet.e);s('pL',pet.l);s('pH',pet.h,true);
+  const t=pet.e<20?'Robby ist müde 😴':pet.l<30?'Robby ist traurig 🥺 – sprich mit ihm!':pet.h>75?'Robby hat Wissenshunger 🍎 – frag ihn was!':pet.l>80&&pet.h<40?'Robby ist glücklich 😄':'Robby geht es gut 🙂';
+  const x=$('#petTxt');if(x)x.textContent=t;
+  fig.classList.toggle('traurig',pet.l<30);if(pet.e<20&&!busy)fig.classList.add('sleepy')}
+function feed(kind){petTick();const m={frage:[-1,3,-8],quiz:[-2,5,-6],gespraech:[0,2,-2],tanz:[-10,12,0],lernen:[0,1,-3],foto:[-1,3,-5],lob:[0,8,0]}[kind]||[0,1,-1];
+  pet.e+=m[0];pet.l+=m[1];pet.h+=m[2];petSave()}
+function petStart(){const weg=(Date.now()-(pet.seen||Date.now()))/36e5;petTick();pet.seen=Date.now();petSave();
+  if(weg>=20){const tage=Math.round(weg/24);setTimeout(()=>{feiern();face('lachen');sfx('laugh');
+    bubble({role:'model',content:(tage>=2?'🥹 Du warst '+tage+' Tage weg! ':'🤗 Da bist du ja wieder! ')+'Ich hab dich vermisst'+(cfg.name?', '+cfg.name:'')+'! Erzähl mir was oder frag mich was – ich hab richtig Wissenshunger 🍎'});pet.l+=25;petSave()},900)}
+  else if(pet.l<30){setTimeout(()=>{face('traurig');say.textContent='🥺 Ich war ein bisschen einsam …'},900)}
+  else if(pet.h>75)setTimeout(()=>{say.textContent='🍎 Ich hab Wissenshunger! Frag mich was!'},1200);
+  if(APP&&APP.erinnerung){const id='999000001';if(APP.erinnerungLoeschen)APP.erinnerungLoeschen(id);APP.erinnerung(id,String(Date.now()+2*864e5),'🥺 Robby vermisst dich! Schau mal wieder vorbei.')}}
+setInterval(()=>{petTick();petSave()},10*60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){petTick();pet.seen=Date.now();petSave()}else{pet.seen=Date.now();ls.set('robby-pet',pet)}});
 
 /* ===== Sound und Musik ===== */
 const SFXC={};
@@ -1645,7 +1680,7 @@ log.addEventListener('click',async e=>{
   if(b.dataset.a==='again'){const id=b.parentElement.dataset.out;const src=outs[id]||msg._out;try{const im=await loadImg(src);setPhoto(shrink(im,1600,.9),shrink(im,360,.7),'edit')}catch(err){}return}
   if(b.dataset.a==='copy')b.textContent=(await copy(txt))?'Kopiert ✓':'Nicht möglich';
   else if(b.dataset.a==='speak')speaking?stopSpeak():speak(txt);
-  else if(b.dataset.a==='good'){b.textContent='👍 Danke!';b.disabled=true;mood('happy');say.textContent='Juhu, das merke ich mir!';learn('Diese Art Antwort fand die Person hilfreich: '+msg.dataset.q.slice(0,120),'gespraech');setTimeout(()=>mood(''),1500)}
+  else if(b.dataset.a==='good'){b.textContent='👍 Danke!';b.disabled=true;mood('happy');say.textContent='Juhu, das merke ich mir!';feed('lob');learn('Diese Art Antwort fand die Person hilfreich: '+msg.dataset.q.slice(0,120),'gespraech');setTimeout(()=>mood(''),1500)}
   else if(b.dataset.a==='bad'&&!msg.querySelector('.fix')){
     const f=document.createElement('form');f.className='fix';
     f.innerHTML='<input placeholder="Was ist richtig? Robby lernt daraus" aria-label="Korrektur"><button>Lernen</button>';
@@ -1690,7 +1725,7 @@ window.appWieder=()=>{lastAct=Date.now();if(sync.code)syncNow()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
 dueCheck();
-wakeUp();saveStats();render();offerBriefing();gebHinweis();planGeb();diaryAuto();setTimeout(warnSetup,800);renderSync();if(sync.code)setTimeout(syncNow,1500);renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
+wakeUp();saveStats();petStart();render();offerBriefing();gebHinweis();planGeb();diaryAuto();setTimeout(warnSetup,800);renderSync();if(sync.code)setTimeout(syncNow,1500);renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
 if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
 }
