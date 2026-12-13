@@ -53,6 +53,12 @@ a{color:var(--teal);font-weight:700}
 .sw2 button{border:2px solid var(--ink);background:var(--soft);border-radius:14px;min-height:64px;font-weight:700;font-size:14px;padding:6px}
 .sw2 button[aria-pressed=true]{background:var(--teal);color:#fff}
 .sw2 button:disabled{opacity:.5}
+.cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:6px}
+.card{flex:0 0 100%;scroll-snap-align:center;min-height:220px;border:3px solid var(--ink);border-radius:22px;padding:20px;background:linear-gradient(160deg,#fff7d1,#ffd23f);color:#1b1b2f;display:grid;align-content:space-between;gap:12px}
+.card p{margin:0;font-family:"Fredoka",sans-serif;font-size:21px;line-height:1.3;overflow-wrap:anywhere}
+.card small{font-weight:700;font-size:13px}
+.entry{background:var(--soft);border-radius:16px;padding:12px 14px;white-space:pre-wrap}
+.entry b{display:block;font-family:"Fredoka",sans-serif;color:var(--teal)}
 .qa{display:grid;gap:8px}
 .qa button{border:2px solid var(--ink);background:var(--soft);border-radius:14px;min-height:52px;padding:8px 14px;text-align:left;font-weight:700}
 .qa button.ok{background:#2fbf71;color:#fff}.qa button.no{background:var(--acc);color:#fff}
@@ -253,6 +259,26 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
   <div class="panel" id="morePanel" hidden>
     <div class="top"><h2>☰ Mehr von Robby</h2><button class="icon" data-close>Zurück</button></div>
     <div class="body"><div class="grid" id="tiles"></div></div>
+  </div>
+
+  <!-- Wissenskarten -->
+  <div class="panel" id="cardPanel" hidden>
+    <div class="top"><h2>📇 Wissenskarten</h2><button class="icon" data-close>Zurück</button></div>
+    <div class="body">
+      <p id="cardInfo"></p>
+      <div class="cards" id="cards" tabindex="0" aria-label="Wissenskarten"></div>
+      <div class="row"><button class="btn" id="cPrev">◀ Zurück</button><button class="btn" id="cRand">🎲 Zufall</button><button class="btn" id="cNext">Weiter ▶</button></div>
+    </div>
+  </div>
+
+  <!-- Tagebuch -->
+  <div class="panel" id="diaryPanel" hidden>
+    <div class="top"><h2>📔 Robbys Tagebuch</h2><button class="icon" data-close>Zurück</button></div>
+    <div class="body">
+      <p>Abends schreibt Robby auf, was er heute erlebt und gelernt hat.</p>
+      <div class="row"><button class="btn dark" id="dWrite">✍️ Heute schreiben</button></div>
+      <div id="diary" style="display:grid;gap:10px"></div>
+    </div>
   </div>
 
   <!-- Quiz -->
@@ -520,7 +546,7 @@ async function ask(text){
   if(ph&&ph.mode==='edit')return editImage(text,ph);
   if(!text)text=PHOTO_Q;
   busy=true;send.disabled=true;q.value='';q.style.height='';clearPhoto();
-  const um={role:'user',content:(ph?'📷 ':'')+text};if(ph)um.img=ph.thumb;hist.push(um);bubble(um);saveHist();
+  const um={role:'user',content:(ph?'📷 ':'')+text,ts:Date.now()};if(ph)um.img=ph.thumb;hist.push(um);bubble(um);saveHist();
   const wait=bubble({role:'model',content:cfg.search?'🔎 Ich denke nach und schaue nach …':'Ich denke nach …'});
   mood(cfg.search?'searching':'thinking');say.textContent=pick(['Hmm, lass mich überlegen …','Moment, ich schau mal nach …','Gute Frage! Einen Augenblick …']);
   const contents=hist.slice(-14).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}));
@@ -668,6 +694,40 @@ function quizEnd(){const ok=quiz.ok,n=quiz.qs.length,gain=ok*5+(ok===n?10:0);add
   const r=document.createElement('div');r.className='row';const a=document.createElement('button');a.className='btn dark';a.textContent='Nochmal';a.addEventListener('click',()=>quizLoad(quiz.kind));const b=document.createElement('button');b.className='btn';b.textContent='Anderes Thema';b.addEventListener('click',quizStart);r.append(a,b);
   QB().append(h,p,r);face(ok>=n/2?'lachen':'traurig');mood('happy');setTimeout(()=>mood(''),1600)}
 
+/* ===== Wissenskarten ===== */
+function cardsOpen(){openPanel('cardPanel');const c=$('#cards');c.innerHTML='';
+  $('#cardInfo').textContent=facts.length?facts.length+' Karten – wische zur Seite.':'Noch keine Karten. Robby lernt aus Gesprächen, Korrekturen und beim Selbstlernen.';
+  const icons={gespraech:'💬',korrektur:'✏️',selbst:'🔎',beigebracht:'🎓'};
+  facts.forEach((f,i)=>{const d=document.createElement('div');d.className='card';const p=document.createElement('p');p.textContent=f.text;
+    const s=document.createElement('small');s.textContent=(icons[f.src]||'💡')+' '+(SRC[f.src]||'gelernt')+' · '+new Date(f.ts).toLocaleDateString('de-DE')+' · Karte '+(i+1)+'/'+facts.length;d.append(p,s);c.append(d)})}
+function cardGo(d){const c=$('#cards');const w=c.clientWidth+12;const i=Math.round(c.scrollLeft/w);const n=facts.length;if(!n)return;
+  const to=d==='r'?Math.floor(Math.random()*n):Math.max(0,Math.min(n-1,i+d));c.scrollTo({left:to*w,behavior:'smooth'})}
+$('#cPrev').addEventListener('click',()=>cardGo(-1));$('#cNext').addEventListener('click',()=>cardGo(1));$('#cRand').addEventListener('click',()=>cardGo('r'));
+$('#cards').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')cardGo(-1);if(e.key==='ArrowRight')cardGo(1)});
+
+/* ===== Tagebuch ===== */
+let diary=ls.get('robby-tagebuch',[]);
+function renderDiary(){const d=$('#diary');d.innerHTML='';
+  if(!diary.length){const p=document.createElement('p');p.className='empty';p.textContent='Noch keine Einträge.';d.append(p);return}
+  diary.forEach(e=>{const x=document.createElement('div');x.className='entry';const b=document.createElement('b');b.textContent='📅 '+new Date(e.ts).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});x.append(b,document.createTextNode(e.text));d.append(x)})}
+async function writeDiary(auto){
+  if(!cfg.key||learning)return;const td=today();
+  const lernt=facts.filter(f=>new Date(f.ts).toDateString()===td).map(f=>'- '+f.text).join('\n');
+  const fragen=hist.filter(m=>m.role==='user'&&m.ts&&new Date(m.ts).toDateString()===td).map(m=>'- '+m.content).slice(-12).join('\n');
+  if(auto&&!lernt&&!fragen)return;
+  if(!auto){$('#dWrite').disabled=true;$('#dWrite').textContent='✍️ Robby schreibt …'}
+  learning=true;
+  const prompt=`Schreibe als Robby (kleiner Roboter, Ich-Form, Deutsch, kein Markdown) einen kurzen, herzlichen Tagebucheintrag für heute (4–6 Sätze).${cfg.name?' Die Person heißt '+cfg.name+'.':''}
+Heute gefragt wurde:\n${fragen||'- (nichts Besonderes)'}\nHeute gelernt:\n${lernt||'- (nichts Neues)'}\nEnde mit einem Satz, worauf du dich morgen freust.`;
+  const r=await gemini([{role:'user',parts:[{text:prompt}]}],'Du bist Robby, ein freundlicher Roboter, der Tagebuch schreibt.',false);learning=false;
+  if(!auto){$('#dWrite').disabled=false;$('#dWrite').textContent='✍️ Heute schreiben'}
+  if(r.error){if(!auto)say.textContent=r.error;return}
+  diary=diary.filter(e=>new Date(e.ts).toDateString()!==td);diary.unshift({ts:Date.now(),text:clean(r.text)});if(diary.length>365)diary.length=365;ls.set('robby-tagebuch',diary);renderDiary();
+  say.textContent='📔 Ich habe in mein Tagebuch geschrieben.';
+}
+$('#dWrite').addEventListener('click',()=>writeDiary(false));
+function diaryAuto(){if(new Date().getHours()>=19&&!diary.some(e=>new Date(e.ts).toDateString()===today()))setTimeout(()=>{if(!busy)writeDiary(true)},20000)}
+
 /* ===== Mehr-Menü ===== */
 const TILES=[];
 function addTile(icon,title,sub,fn){TILES.push({icon,title,sub,fn});renderTiles()}
@@ -678,6 +738,8 @@ $('#wCol').addEventListener('click',e=>{const b=e.target.closest('button[data-id
 $('#tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)TILES[b.dataset.i].fn()});
 $('#more').addEventListener('click',()=>openPanel('morePanel'));
 addTile('☀️','Briefing','Wetter, Nachrichten, Termine',briefing);
+addTile('📇','Wissenskarten','Alles, was Robby weiß',cardsOpen);
+addTile('📔','Tagebuch','Was Robby heute erlebt hat',()=>{openPanel('diaryPanel');renderDiary()});
 addTile('🎯','Quiz','Spielen und XP sammeln',quizStart);
 addTile('👕','Kleiderschrank','Outfits und Farben für Robby',()=>{openPanel('wardPanel');renderWardrobe()});
 addTile('⏰','Erinnerungen','Robby meldet sich zur richtigen Zeit',()=>{openPanel('remPanel');renderRems()});
@@ -851,7 +913,7 @@ window.appWieder=()=>{lastAct=Date.now()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
 dueCheck();
-render();offerBriefing();renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
+render();offerBriefing();diaryAuto();renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
 if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
 }
