@@ -29,6 +29,17 @@ jobs:
           cp index.html app/src/main/assets/index.html
           for d in sounds abzeichen data; do if [ -d "$d" ]; then cp -r "$d" app/src/main/assets/; fi; done
 
+      - name: Deutsches Offline-Sprachmodell (Vosk) einpacken
+        run: |
+          set +e
+          curl -L --fail --retry 3 -o /tmp/model.zip https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip
+          if [ -s /tmp/model.zip ]; then
+            unzip -q /tmp/model.zip -d /tmp/vosk && mkdir -p app/src/main/assets/model-de && cp -r /tmp/vosk/*/* app/src/main/assets/model-de/
+            du -sh app/src/main/assets/model-de
+          else
+            echo "Sprachmodell nicht verfügbar – App wird ohne Offline-Spracherkennung gebaut"
+          fi
+
       - name: SDK-Lizenzen akzeptieren
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 

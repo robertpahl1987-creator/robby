@@ -36,6 +36,8 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private static final int SPRACHE = 42;
     private static final int FOTO = 43;
+    private static final int KALENDER = 44;
+    private static final int MIKRO = 45;
     private ValueCallback<Uri[]> fotoCallback;
     private Uri kameraUri;
     private static final String GEMINI = "https://generativelanguage.googleapis.com/";
@@ -279,6 +281,16 @@ public class MainActivity extends Activity {
             return "ok";
         }
 
+        /** Spracherkennung ohne Internet (Vosk). */
+        @JavascriptInterface
+        public void zuhoerenOffline() { runOnUiThread(MainActivity.this::offlineZuhoeren); }
+
+        @JavascriptInterface
+        public boolean offlineSprache() { return OfflineSprache.vorhanden(MainActivity.this); }
+
+        @JavascriptInterface
+        public void zuhoerenStopp() { OfflineSprache.stoppen(); }
+
         @JavascriptInterface
         public void stopp() { if (tts != null) tts.stop(); }
 
@@ -290,10 +302,7 @@ public class MainActivity extends Activity {
                 i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE");
                 i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Frag Robby etwas …");
                 try { startActivityForResult(i, SPRACHE); }
-                catch (ActivityNotFoundException e) {
-                    Toast.makeText(MainActivity.this, "Spracheingabe ist auf diesem Handy nicht verfügbar.", Toast.LENGTH_LONG).show();
-                    js("window.spracheErgebnis && spracheErgebnis('')");
-                }
+                catch (ActivityNotFoundException e) { offlineZuhoeren(); }
             });
         }
 
@@ -377,6 +386,44 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return false; }
         }
 
+        /** Ist der Kalender-Zugriff erlaubt? */
+        @JavascriptInterface
+        public boolean kalenderErlaubt() {
+            return checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void kalenderAnfragen() {
+            runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR}, KALENDER));
+        }
+
+        /** Termine der nächsten Tage als JSON: [{t:Titel,a:Beginn,e:Ende,g:ganztägig,o:Ort,k:Kalender}] */
+        @JavascriptInterface
+        public String termine(int tage) {
+            org.json.JSONArray out = new org.json.JSONArray();
+            if (!kalenderErlaubt()) return out.toString();
+            long jetzt = System.currentTimeMillis();
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.set(java.util.Calendar.HOUR_OF_DAY, 0); c.set(java.util.Calendar.MINUTE, 0); c.set(java.util.Calendar.SECOND, 0);
+            long von = c.getTimeInMillis(), bis = von + Math.max(1, Math.min(tage, 31)) * 86400000L;
+            android.net.Uri.Builder b = android.provider.CalendarContract.Instances.CONTENT_URI.buildUpon();
+            android.content.ContentUris.appendId(b, von); android.content.ContentUris.appendId(b, bis);
+            String[] felder = {android.provider.CalendarContract.Instances.TITLE, android.provider.CalendarContract.Instances.BEGIN,
+                    android.provider.CalendarContract.Instances.END, android.provider.CalendarContract.Instances.ALL_DAY,
+                    android.provider.CalendarContract.Instances.EVENT_LOCATION, android.provider.CalendarContract.Instances.CALENDAR_DISPLAY_NAME};
+            try (android.database.Cursor cur = getContentResolver().query(b.build(), felder, null, null,
+                    android.provider.CalendarContract.Instances.BEGIN + " ASC")) {
+                while (cur != null && cur.moveToNext() && out.length() < 150) {
+                    JSONObject o = new JSONObject();
+                    o.put("t", cur.getString(0) == null ? "(ohne Titel)" : cur.getString(0));
+                    o.put("a", cur.getLong(1)); o.put("e", cur.getLong(2)); o.put("g", cur.getInt(3) == 1);
+                    o.put("o", cur.getString(4) == null ? "" : cur.getString(4)); o.put("k", cur.getString(5) == null ? "" : cur.getString(5));
+                    out.put(o);
+                }
+            } catch (Exception e) { }
+            return out.toString();
+        }
+
         @JavascriptInterface
         public void oeffnen(String url) { if (url != null && url.startsWith("https://")) oeffnenExtern(url); }
 
@@ -389,6 +436,36 @@ public class MainActivity extends Activity {
 
     private void antworten(String id, int status, String text) {
         js("window.httpAntwort && httpAntwort(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(text) + ")");
+    }
+
+    private void offlineZuhoeren() {
+        if (!OfflineSprache.vorhanden(this)) {
+            Toast.makeText(this, "Offline-Spracherkennung ist in dieser Version nicht enthalten.", Toast.LENGTH_LONG).show();
+            js("window.spracheErgebnis && spracheErgebnis('')");
+            return;
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, MIKRO);
+            return;
+        }
+        js("window.voskStatus && voskStatus('lade')");
+        OfflineSprache.starten(this, new OfflineSprache.Ziel() {
+            @Override public void teil(String text) { js("window.voskTeil && voskTeil(" + JSONObject.quote(text) + ")"); }
+            @Override public void fertig(String text) { js("window.spracheErgebnis && spracheErgebnis(" + JSONObject.quote(text) + ")"); }
+            @Override public void fehler(String grund) { js("window.voskStatus && voskStatus('fehler')"); js("window.spracheErgebnis && spracheErgebnis('')"); }
+        });
+    }
+
+    private void mikroErgebnis(boolean ok) {
+        if (ok) offlineZuhoeren();
+        else js("window.spracheErgebnis && spracheErgebnis('')");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == KALENDER) js("window.kalenderStatus && kalenderStatus(" + (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) + ")");
+        if (req == MIKRO) mikroErgebnis(res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
     }
 
     @Override
@@ -444,6 +521,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        OfflineSprache.stoppen();
         if (tts != null) { tts.stop(); tts.shutdown(); }
         super.onDestroy();
     }

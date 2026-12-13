@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Erinnerungen -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Offline-Spracherkennung -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Handy-Kalender fürs Briefing (nur lesen) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />

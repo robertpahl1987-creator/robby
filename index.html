@@ -530,6 +530,8 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
         <label class="sw"><input type="checkbox" id="optSearch"> <span>Im Internet suchen (Google-Suche)<small>Für aktuelle Infos mit Quellen. Kann Gratis-Limits schneller verbrauchen.</small></span></label>
         <label class="sw"><input type="checkbox" id="optSelf"> <span>Selbstständig dazulernen<small>Während die App offen ist und du nichts tust, recherchiert Robby alle paar Minuten (höchstens 8-mal pro Sitzung).</small></span></label>
         <label class="sw"><input type="checkbox" id="optWarn"> <span>⚠️ Wetter-Warnungen<small>Robby prüft alle 3 Stunden das Wetter an deinem Ort und warnt vor Glätte, Sturm, Gewitter, Schnee, Starkregen und Hitze.</small></span></label>
+        <label class="sw" id="micRow" hidden><input type="checkbox" id="optMicOff"> <span>🎤 Spracherkennung immer offline<small>Ohne Internet hört Robby automatisch offline zu. Mit diesem Schalter immer – auch mit Internet (datensparsam, etwas ungenauer).</small></span></label>
+        <label class="sw" id="kalRow" hidden><input type="checkbox" id="optKal"> <span>📅 Handy-Kalender nutzen<small>Robby liest deine Termine (nur lesen) und nimmt sie ins Briefing und in seine Antworten auf.</small></span></label>
         <label class="sw"><input type="checkbox" id="optSound"> <span>🔔 Robbys Geräusche<small>Piepen, Lachen, Staunen und Klänge bei Knöpfen und Level-Aufstiegen.</small></span></label>
         <label class="sw"><input type="checkbox" id="optMusic"> <span>🎵 Hintergrundmusik<small>Leise Musik, die zur Tageszeit passt (sag auch einfach „Musik an“).</small></span></label>
         <label class="sw"><input type="checkbox" id="optSpeak"> <span>Antworten automatisch vorlesen</span></label>
@@ -569,7 +571,7 @@ const log=$('#log'),q=$('#q'),send=$('#send'),fig=$('#robby'),say=$('#say');
 const APP=window.AndroidApp||null;
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const cfg=Object.assign({key:'',model:'',imgModel:'',name:'',ort:'Berlin',warn:true,sound:true,music:false,search:true,self:true,speak:false},ls.get('robby-cfg',{}));
+const cfg=Object.assign({key:'',model:'',imgModel:'',name:'',ort:'Berlin',warn:true,sound:true,music:false,kal:false,micOffline:false,search:true,self:true,speak:false},ls.get('robby-cfg',{}));
 const saveCfg=()=>ls.set('robby-cfg',cfg);
 
 const chips=[
@@ -732,7 +734,7 @@ Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätz
 Programmieren: Wenn die Person Code möchte, bist du ein erfahrener Programmierer. Schreibe vollständigen, lauffähigen Code in einem Codeblock mit Sprachangabe (\`\`\`html, \`\`\`python, \`\`\`javascript …), keine Platzhalter wie "…". Webseiten, Spiele und Tools baust du als EINE eigenständige HTML-Datei (CSS und JavaScript eingebettet, keine externen Bilder), schön gestaltet, fürs Handy bedienbar, mit hochwertiger, detailreicher Grafik (Canvas/SVG). Erkläre vorher in 1–2 Sätzen, was der Code macht, und danach kurz, wie man ihn benutzt. Bei Änderungswünschen gib wieder den kompletten Code aus. Die Längenbegrenzung gilt für Code nicht. Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Live-Fahrplandaten (BVG/VBB) und Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
-Was du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Fotos erkennen (Produkt + wo kaufen), 3D-Druck-Doktor (Foto vom Druck → Fehler und Lösung), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
+Was du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Handy-Kalender (Termine lesen, nur in der App), Fotos erkennen (Produkt + wo kaufen), 3D-Druck-Doktor (Foto vom Druck → Fehler und Lösung), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
 Aktionen: Möchte die Person eine dieser Ansichten oder Funktionen, schreibe am Ende genau eine Zeile "#AKTION: briefing" bzw. quiz:englisch, quiz:allgemein, quiz:berlin, quiz:wissen, spar, geburtstage, tagebuch, karten, kleiderschrank, gedaechtnis, erinnerungen, einstellungen, lernen, vorlesen, leise, tanzen, feiern, musik, musikaus, abzeichen.
 Outfit: Soll Robby etwas anziehen oder die Farbe wechseln, schreibe "#OUTFIT: <Teil oder Farbe>" (Teile: ${OUTFITS.map(o=>o.name+(level()<o.lvl?' (ab Level '+o.lvl+')':'')).join(', ')}; Farben: ${COLORS.map(c=>c.name).join(', ')}; "ohne" = alles ausziehen).
 Ausgaben: Erzählt die Person, dass sie etwas bezahlt hat (z. B. „20 € bei Rewe“), schreibe "#AUSGABE: Laden | Betrag | Kategorie" (Kategorien: ${KATS.join(', ')}).
@@ -857,6 +859,8 @@ async function ask(text){
   let wx=null;
   if(!ph&&isWeatherQ(text)){say.textContent='🌦 Ich schaue aufs Wetter …';const pl=wxPlace(text);wx=(pl&&await wetter(pl))||await wetter(cfg.ort);
     if(wx)contents[contents.length-1].parts.push({text:wxText(wx)+'\nBeantworte die Wetterfrage anhand dieser Daten (nicht raten, nicht suchen), kurz und mit praktischem Tipp (z. B. Jacke, Schirm, Glätte).'})}
+  if(!ph&&KALRE.test(text)&&APP&&APP.termine&&!cfg.kal){if(!kalOk()){pendingKal=text;bubble({role:'model',content:'📅 Darf ich dafür in deinen Handy-Kalender schauen? Android fragt dich gleich.'});wait.remove();mood('');busy=false;send.disabled=false;APP.kalenderAnfragen();hist.pop();saveHist();return}cfg.kal=true;saveCfg()}
+  if(!ph&&cfg.kal&&KALRE.test(text)){const tl=termine(/woche|nächste|7|sieben/i.test(text)?8:/morgen/i.test(text)?2:2);contents[contents.length-1].parts.push({text:'Termine aus dem Handy-Kalender der Person:\n'+(termText(tl)||'(keine Termine)')+'\nBeantworte die Frage anhand dieser Termine.'})}
   let fp=null;
   if(!ph&&!wx&&isTransitQ(text)){say.textContent='🚌 Ich schaue in den Fahrplan …';try{fp=await fahrplan(text)}catch(e){}
     if(fp)contents[contents.length-1].parts.push({text:fpText(fp)+'\nBeantworte die Frage anhand dieser Live-Daten, kurz (nächste 2–3 passende Fahrten bzw. beste Verbindung). Nicht raten.'});
@@ -918,12 +922,13 @@ async function briefing(){
   const wait=bubble({role:'model',content:'☀️ Ich stelle dein Briefing zusammen …'});mood('searching');say.textContent='Ich lese schnell die Zeitung …';
   const h=new Date().getHours(),gruss=h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
   const gb=getGeb().map(g=>Object.assign({},g,nextGeb(g))).filter(g=>g.tage<=7).map(g=>g.name+(g.tage===0?' HEUTE':' in '+g.tage+' Tagen')).join(', ');
+  const kt=termText(termine(1));
   const tr=rems.filter(r=>new Date(r.at).toDateString()===today()&&r.at>Date.now()).map(r=>'- '+new Date(r.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr: '+r.text).join('\n');
   const prompt=`Erstelle ein kurzes, freundliches Briefing für heute. Nutze die Google-Suche für aktuelle Infos. Aufbau (jede Zeile mit Emoji, kein Markdown):
 Begrüßung: "${gruss}${cfg.name?', '+cfg.name:''}!" plus ein netter Satz.
 🌦 Wetter heute und morgen in ${cfg.ort||'Berlin'} (Temperaturen, Regen, was anziehen).
 📰 Die 3 wichtigsten Nachrichten aus Deutschland heute, je ein Satz.
-⏰ Termine/Erinnerungen heute: ${tr?'\n'+tr:'keine'}.
+⏰ Termine/Erinnerungen heute: ${(kt?'\n'+kt:'')+(tr?'\n'+tr:'')||'keine'}.
 🎂 Geburtstage diese Woche: ${gb||'keine'}.
 💡 Ein Tipp des Tages.
 Zum Schluss ein motivierender Satz.`;
@@ -1265,6 +1270,14 @@ function codeStart(){closePanels();q.value='';q.placeholder='Was soll ich progra
   const d=bubble({role:'model',content:'💻 Programmier-Modus! Beschreib mir, was ich bauen soll. Webseiten und Spiele kann ich dir direkt mit ▶ Starten zeigen. Ein paar Ideen:'});
   const a=document.createElement('div');a.className='act';CODE_IDEEN.forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent='• '+x.split(',')[0].slice(0,60);b.addEventListener('click',()=>ask(x));a.append(b)});a.style.display='grid';d.append(a)}
 
+/* ===== Handy-Kalender ===== */
+const kalOk=()=>!!(APP&&APP.kalenderErlaubt&&APP.kalenderErlaubt());
+window.kalenderStatus=ok=>{cfg.kal=!!ok;saveCfg();const c=$('#optKal');if(c)c.checked=!!ok;bubble({role:'model',content:ok?'📅 Danke! Ich kenne jetzt deine Termine und nehme sie ins Briefing auf.':'📅 Okay, ohne Kalender-Zugriff. Du kannst das später unter ⚙️ ändern.'});if(ok&&pendingKal){const q2=pendingKal;pendingKal='';ask(q2)}};
+let pendingKal='';
+function termine(tage){if(!cfg.kal||!kalOk())return [];try{return JSON.parse(APP.termine(tage||7)).map(e=>({t:String(e.t),a:Number(e.a),e:Number(e.e),g:!!e.g,o:String(e.o||'')}))}catch(e){return []}}
+function termText(list){return list.map(e=>{const d=new Date(e.a);return d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})+' '+(e.g?'ganztägig':d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+'–'+new Date(e.e).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))+': '+e.t+(e.o?' ('+e.o+')':'')}).join('\n')}
+const KALRE=/\b(termin\w*|kalender|was steht (heute|morgen|an|diese woche)|was hab(e)? ich (heute|morgen|diese woche|am \w+)|wann muss ich|hab(e)? ich (heute|morgen) (zeit|was vor)|frei\b|dienst\b|schicht\b)/i;
+
 /* ===== Sound und Musik ===== */
 const SFXC={};
 function sfx(n){if(!cfg.sound)return;try{let a=SFXC[n];if(!a){a=SFXC[n]=new Audio('sounds/'+n+'.mp3');a.volume=.5}a.currentTime=0;const p=a.play();if(p)p.catch(()=>{})}catch(e){}}
@@ -1548,10 +1561,12 @@ function speak(text){
 function stopSpeak(){if(APP&&APP.stopp)APP.stopp();else if('speechSynthesis' in window)speechSynthesis.cancel();speaking=false;mood('')}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if((APP&&APP.zuhoeren)||SR)$('#mic').hidden=false;
+window.voskTeil=t=>{q.value=String(t);say.textContent='🎤 '+String(t).slice(-60)};
+window.voskStatus=s=>{if(s==='lade')say.textContent='🎤 Sprich jetzt – ich höre offline zu …';if(s==='fehler')say.textContent='Offline-Spracherkennung hat nicht geklappt.'};
 window.spracheErgebnis=t=>{if(t){q.value=(q.value?q.value+' ':'')+t;q.focus()}say.textContent=t?'Verstanden!':'Ich hab nichts gehört.';mood('')};
 $('#mic').addEventListener('click',()=>{
   say.textContent='Ich höre zu …';mood('thinking');
-  if(APP&&APP.zuhoeren){APP.zuhoeren();return}
+  if(APP&&APP.zuhoeren){if(APP.zuhoerenOffline&&APP.offlineSprache&&APP.offlineSprache()&&(cfg.micOffline||navigator.onLine===false)){say.textContent='🎤 Ich höre zu (offline) …';APP.zuhoerenOffline()}else APP.zuhoeren();return}
   try{const r=new SR();r.lang='de-DE';r.interimResults=false;r.onresult=e=>spracheErgebnis(e.results[0][0].transcript);r.onerror=()=>spracheErgebnis('');r.start()}catch(e){spracheErgebnis('')}
 });
 
@@ -1561,7 +1576,7 @@ function closePanels(){let any=false;document.querySelectorAll('.panel').forEach
 window.zurueck=()=>closePanels();
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closePanels));
 function fillSettings(){
-  $('#optWarn').checked=cfg.warn;$('#optSound').checked=cfg.sound;$('#optMusic').checked=cfg.music;$('#key').value=cfg.key;$('#optName').value=cfg.name;$('#optOrt').value=cfg.ort;$('#optHalt').value=cfg.halt||'';$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
+  $('#kalRow').hidden=!(APP&&APP.termine);$('#micRow').hidden=!(APP&&APP.offlineSprache&&APP.offlineSprache());$('#optMicOff').checked=cfg.micOffline;$('#optKal').checked=cfg.kal&&kalOk();$('#optWarn').checked=cfg.warn;$('#optSound').checked=cfg.sound;$('#optMusic').checked=cfg.music;$('#key').value=cfg.key;$('#optName').value=cfg.name;$('#optOrt').value=cfg.ort;$('#optHalt').value=cfg.halt||'';$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
   const ml=ls.get('robby-models',{});const mt=Array.isArray(ml)?ml:(ml.text||[]);if(mt.length&&$('#model').options.length<2)fillModels(mt,ml.img||[]);
   if(APP&&APP.version){$('#updBox').hidden=false;$('#updTxt').textContent='Version '+APP.version()}
 }
@@ -1620,6 +1635,8 @@ $('#imgModel').addEventListener('change',e=>{cfg.imgModel=e.target.value;saveCfg
 $('#optName').addEventListener('change',e=>{cfg.name=e.target.value.trim().slice(0,40);saveCfg();touchState('profil')});
 $('#optOrt').addEventListener('change',e=>{cfg.ort=e.target.value.trim().slice(0,60)||'Berlin';saveCfg();touchState('profil');warnSetup()});
 $('#optHalt').addEventListener('change',e=>{cfg.halt=e.target.value.trim().slice(0,60);saveCfg();touchState('profil')});
+$('#optMicOff').addEventListener('change',e=>{cfg.micOffline=e.target.checked;saveCfg()});
+$('#optKal').addEventListener('change',e=>{if(e.target.checked){if(kalOk()){cfg.kal=true;saveCfg()}else{e.target.checked=false;APP.kalenderAnfragen()}}else{cfg.kal=false;saveCfg()}});
 $('#optSound').addEventListener('change',e=>{cfg.sound=e.target.checked;saveCfg();sfx('klick')});
 $('#optMusic').addEventListener('change',e=>{musicOn(e.target.checked)});
 $('#optWarn').addEventListener('change',e=>{cfg.warn=e.target.checked;saveCfg();warnSetup()});
