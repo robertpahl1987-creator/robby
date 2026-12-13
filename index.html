@@ -270,6 +270,11 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
         <select class="in" id="imgModel" aria-label="Gemini-Bildmodell"><option value="">– erst Schlüssel speichern –</option></select>
       </div>
       <div class="box">
+        <h3>Über dich</h3>
+        <input class="in" id="optName" placeholder="Dein Vorname" aria-label="Dein Vorname" autocomplete="given-name">
+        <input class="in" id="optOrt" placeholder="Dein Ort (für Wetter)" aria-label="Dein Ort">
+      </div>
+      <div class="box">
         <h3>Robbys Verhalten</h3>
         <label class="sw"><input type="checkbox" id="optSearch"> <span>Im Internet suchen (Google-Suche)<small>Für aktuelle Infos mit Quellen. Kann Gratis-Limits schneller verbrauchen.</small></span></label>
         <label class="sw"><input type="checkbox" id="optSelf"> <span>Selbstständig dazulernen<small>Während die App offen ist und du nichts tust, recherchiert Robby alle paar Minuten (höchstens 8-mal pro Sitzung).</small></span></label>
@@ -310,12 +315,13 @@ const log=$('#log'),q=$('#q'),send=$('#send'),fig=$('#robby'),say=$('#say');
 const APP=window.AndroidApp||null;
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const cfg=Object.assign({key:'',model:'',imgModel:'',search:true,self:true,speak:false},ls.get('robby-cfg',{}));
+const cfg=Object.assign({key:'',model:'',imgModel:'',name:'',ort:'Berlin',search:true,self:true,speak:false},ls.get('robby-cfg',{}));
 const saveCfg=()=>ls.set('robby-cfg',cfg);
 
 const chips=[
  ['📷 Was ist das?','#foto'],
  ['🎨 Bild bearbeiten','#edit'],
+ ['☀️ Briefing','#brief'],
  ['⏰ Erinnerungen','#rem'],
  ['💡 Tipp des Tages','Gib mir einen überraschenden, nützlichen Tipp des Tages für den Alltag.'],
  ['📰 Was gibt es Neues?','Was sind heute die wichtigsten Nachrichten in Deutschland? Kurz zusammengefasst.'],
@@ -448,7 +454,7 @@ function render(){log.innerHTML='';
 function isoNow(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+' ('+d.toLocaleDateString('de-DE',{weekday:'long'})+')'}
 function systemText(){
   const k=knownText();const now=new Date().toLocaleString('de-DE',{dateStyle:'full',timeStyle:'short'});
-  return `Du bist Robby, ein freundlicher, witziger kleiner Roboter-Helfer in einer App. Du sprichst Deutsch und duzt die Person. Heute ist ${now}.
+  return `Du bist Robby, ein freundlicher, witziger kleiner Roboter-Helfer in einer App. Du sprichst Deutsch und duzt die Person${cfg.name?' (sie heißt '+cfg.name+')':''}. Heute ist ${now}.
 Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätze oder eine kurze Liste mit "• "). Verwende kein Markdown (keine Sternchen, keine #-Überschriften). Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Für aktuelle Dinge (Nachrichten, Wetter, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.`+(k?`\n\nDas hast du schon gelernt (nutze es, wenn es passt):\n${k}`:'');
@@ -521,6 +527,33 @@ $('#remForm').addEventListener('submit',e=>{e.preventDefault();const at=new Date
   if(!$('#remText').value.trim()||!at){$('#remHint').textContent='Bitte Text und Zeitpunkt eingeben.';return}
   if(addReminder(at,$('#remText').value)){$('#remText').value='';$('#remAt').value=''}else $('#remHint').textContent='Der Zeitpunkt liegt in der Vergangenheit.'});
 
+/* ===== Morgen-Briefing ===== */
+const today=()=>new Date().toDateString();
+async function briefing(){
+  if(busy)return;if(!cfg.key){openPanel('welcome');return}closePanels();
+  busy=true;send.disabled=true;ls.set('robby-brief-date',today());
+  const um={role:'user',content:'☀️ Mein Briefing, bitte!'};hist.push(um);bubble(um);
+  const wait=bubble({role:'model',content:'☀️ Ich stelle dein Briefing zusammen …'});mood('searching');say.textContent='Ich lese schnell die Zeitung …';
+  const h=new Date().getHours(),gruss=h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
+  const tr=rems.filter(r=>new Date(r.at).toDateString()===today()&&r.at>Date.now()).map(r=>'- '+new Date(r.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr: '+r.text).join('\n');
+  const prompt=`Erstelle ein kurzes, freundliches Briefing für heute. Nutze die Google-Suche für aktuelle Infos. Aufbau (jede Zeile mit Emoji, kein Markdown):
+Begrüßung: "${gruss}${cfg.name?', '+cfg.name:''}!" plus ein netter Satz.
+🌦 Wetter heute und morgen in ${cfg.ort||'Berlin'} (Temperaturen, Regen, was anziehen).
+📰 Die 3 wichtigsten Nachrichten aus Deutschland heute, je ein Satz.
+⏰ Termine/Erinnerungen heute: ${tr?'\n'+tr:'keine'}.
+💡 Ein Tipp des Tages.
+Zum Schluss ein motivierender Satz.`;
+  const r=await gemini([{role:'user',parts:[{text:prompt}]}],systemText(),true);wait.remove();
+  if(r.error){bubble({role:'model',content:r.error});hist.pop();mood('');say.textContent='Ups!'}
+  else{const am={role:'model',content:clean(r.text),q:'Briefing',sources:r.sources,sugg:r.sugg};hist.push(am);bubble(am);mood('happy');say.textContent='Dein Briefing ist da! ☀️';if(cfg.speak)speak(am.content)}
+  saveHist();busy=false;send.disabled=false;lastAct=Date.now();setTimeout(()=>{if(!busy&&!speaking)mood('')},1800);
+}
+function offerBriefing(){
+  const h=new Date().getHours();if(!cfg.key||h<5||h>=11||ls.get('robby-brief-date','')===today())return;
+  const d=bubble({role:'model',content:'Guten Morgen'+(cfg.name?', '+cfg.name:'')+'! ☀️ Soll ich dir dein Morgen-Briefing geben – Wetter, Nachrichten und deine Termine?'});
+  const a=document.createElement('div');a.className='act';const b=document.createElement('button');b.type='button';b.textContent='☀️ Ja, Briefing starten';b.addEventListener('click',()=>{d.remove();briefing()});a.append(b);d.append(a);
+}
+
 /* ===== Mehr-Menü ===== */
 const TILES=[];
 function addTile(icon,title,sub,fn){TILES.push({icon,title,sub,fn});renderTiles()}
@@ -528,6 +561,7 @@ function renderTiles(){const g=$('#tiles');g.innerHTML='';TILES.forEach((x,i)=>{
   const h=document.createElement('b');h.textContent=x.icon+' '+x.title;const s=document.createElement('small');s.textContent=x.sub;b.append(h,s);g.append(b)})}
 $('#tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)TILES[b.dataset.i].fn()});
 $('#more').addEventListener('click',()=>openPanel('morePanel'));
+addTile('☀️','Briefing','Wetter, Nachrichten, Termine',briefing);
 addTile('⏰','Erinnerungen','Robby meldet sich zur richtigen Zeit',()=>{openPanel('remPanel');renderRems()});
 
 /* ===== Foto ===== */
@@ -632,7 +666,7 @@ function closePanels(){let any=false;document.querySelectorAll('.panel').forEach
 window.zurueck=()=>closePanels();
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closePanels));
 function fillSettings(){
-  $('#key').value=cfg.key;$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
+  $('#key').value=cfg.key;$('#optName').value=cfg.name;$('#optOrt').value=cfg.ort;$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
   const ml=ls.get('robby-models',{});const mt=Array.isArray(ml)?ml:(ml.text||[]);if(mt.length&&$('#model').options.length<2)fillModels(mt,ml.img||[]);
   if(APP&&APP.version){$('#updBox').hidden=false;$('#updTxt').textContent='Version '+APP.version()}
 }
@@ -651,7 +685,7 @@ function updateDot(){$('#dot').classList.toggle('off',!cfg.key);$('#voice').setA
 $('#f').addEventListener('submit',e=>{e.preventDefault();ask(q.value)});
 q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask(q.value)}});
 q.addEventListener('input',()=>{q.style.height='auto';q.style.height=Math.min(q.scrollHeight,140)+'px'});
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#rem'){openPanel('remPanel');renderRems()}else if(c==='#foto'||c==='#edit'){wantEdit=c==='#edit';$('#cam').click()}else ask(c)});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#brief')briefing();else if(c==='#rem'){openPanel('remPanel');renderRems()}else if(c==='#foto'||c==='#edit'){wantEdit=c==='#edit';$('#cam').click()}else ask(c)});
 $('#clear').addEventListener('click',()=>{stopSpeak();hist=[];saveHist();render();mood('happy');say.textContent=pick(['Neues Gespräch – was möchtest du wissen?','Ich bin bereit!'])});
 async function copy(t){if(APP&&APP.kopieren)return APP.kopieren(t);try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
 log.addEventListener('click',async e=>{
@@ -687,6 +721,8 @@ $('#keySave').addEventListener('click',()=>saveKey($('#key').value,$('#keyMsg'))
 $('#keyDel').addEventListener('click',()=>{cfg.key='';cfg.model='';saveCfg();$('#key').value='';$('#keyMsg').textContent='Schlüssel gelöscht.';updateDot()});
 $('#model').addEventListener('change',e=>{cfg.model=e.target.value;saveCfg()});
 $('#imgModel').addEventListener('change',e=>{cfg.imgModel=e.target.value;saveCfg()});
+$('#optName').addEventListener('change',e=>{cfg.name=e.target.value.trim().slice(0,40);saveCfg()});
+$('#optOrt').addEventListener('change',e=>{cfg.ort=e.target.value.trim().slice(0,60)||'Berlin';saveCfg()});
 $('#optSearch').addEventListener('change',e=>{cfg.search=e.target.checked;saveCfg()});
 $('#optSelf').addEventListener('change',e=>{cfg.self=e.target.checked;saveCfg()});
 $('#optSpeak').addEventListener('change',e=>{cfg.speak=e.target.checked;saveCfg();updateDot()});
@@ -697,7 +733,7 @@ window.appWieder=()=>{lastAct=Date.now()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
 dueCheck();
-render();renderMem();updateDot();mood('happy');setTimeout(()=>mood(''),1600);
+render();offerBriefing();renderMem();updateDot();mood('happy');setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
 if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
 }
