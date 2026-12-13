@@ -14,6 +14,8 @@ android {
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
         versionCode = 100 + run
         versionName = "1.0.$run"
+        // nur echte Handys (spart Platz)
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // Fester Schlüssel, damit Updates sich über die alte Version installieren lassen
@@ -33,9 +35,6 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
-
-    // Sprachmodell nicht komprimieren (schneller entpacken)
-    androidResources { noCompress += listOf("mdl", "fst", "int", "conf", "mat", "carpa") }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
