@@ -247,6 +247,7 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
       <input class="in" id="wKey" type="password" autocomplete="off" spellcheck="false" placeholder="Schlüssel hier einfügen" aria-label="Gemini-Schlüssel">
       <div class="row"><button class="btn dark" id="wGo">Los geht's!</button></div>
       <p id="wMsg"></p>
+      <div class="row" id="wUpd" hidden><small id="wVer"></small><button class="btn" type="button" id="wUpdBtn">Nach Update suchen</button></div>
     </div>
   </div>
 </section>
@@ -454,7 +455,7 @@ function fillSettings(){
   if(APP&&APP.version){$('#updBox').hidden=false;$('#updTxt').textContent='Version '+APP.version()}
 }
 async function saveKey(k,msgEl){
-  k=k.replace(/[\s\u200B-\u200D\uFEFF]+/g,"");if(!/^[^\s"<>]{20,}$/.test(k)){msgEl.className='bad';msgEl.textContent='Das sieht nicht wie ein Gemini-Schlüssel aus.';return false}
+  k=k.replace(/[\s\u200B-\u200D\uFEFF]+/g,"");if(k.length<10){msgEl.className='bad';msgEl.textContent='Der Schlüssel ist zu kurz – bitte komplett kopieren.';return false}
   cfg.key=k;cfg.model='';msgEl.className='';msgEl.textContent='Ich teste den Schlüssel …';
   const r=await loadModels();
   if(r.error){msgEl.className='bad';msgEl.textContent=r.error;return false}
@@ -506,12 +507,13 @@ $('#optSelf').addEventListener('change',e=>{cfg.self=e.target.checked;saveCfg()}
 $('#optSpeak').addEventListener('change',e=>{cfg.speak=e.target.checked;saveCfg();updateDot()});
 $('#wGo').addEventListener('click',async()=>{if(await saveKey($('#wKey').value,$('#wMsg'))){$('#welcome').hidden=true;mood('happy');say.textContent='Danke! Jetzt kann ich richtig denken. Frag mich was!';setTimeout(()=>mood(''),1600)}});
 $('#updBtn').addEventListener('click',()=>{if(APP&&APP.updateSuchen){$('#updTxt').textContent='Suche nach Update …';APP.updateSuchen()}});
-window.updateStatus=t=>{const [art,v]=String(t).split(':');const map={aktuell:'Version '+v+' – du bist aktuell.',lade:'Neue Version '+v+' wird geladen …',bereit:'Version '+v+' bereit – bitte Installation bestätigen.',erlaubnis:'Update '+v+' da – bitte „Aus dieser Quelle zulassen“ erlauben.',offline:'Version '+v+' – Update-Prüfung gerade nicht möglich.'};$('#updTxt').textContent=map[art]||t};
+window.updateStatus=t=>{const [art,v]=String(t).split(':');const map={aktuell:'Version '+v+' – du bist aktuell.',lade:'Neue Version '+v+' wird geladen …',bereit:'Version '+v+' bereit – bitte Installation bestätigen.',erlaubnis:'Update '+v+' da – bitte „Aus dieser Quelle zulassen“ erlauben.',offline:'Version '+v+' – Update-Prüfung gerade nicht möglich.'};$('#updTxt').textContent=map[art]||t;const w=$('#wVer');if(w)w.textContent=map[art]||t};
 window.appWieder=()=>{lastAct=Date.now()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
 render();renderMem();updateDot();mood('happy');setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
+if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
 }
 </script>
 </body>
