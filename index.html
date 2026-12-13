@@ -74,6 +74,20 @@ a{color:var(--teal);font-weight:700}
 .fix{display:flex;gap:6px;margin-top:6px}
 .fix input{flex:1;border:2px solid var(--ink);border-radius:12px;padding:8px 10px;font-size:16px;background:var(--field)}
 .fix button{border:0;border-radius:12px;background:var(--teal);color:#fff;font-weight:700;padding:0 12px;min-height:40px}
+.photo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 12px 0}
+.mode{display:flex;gap:6px;flex:1}
+#pTxt{display:none}
+.chat.hasPhoto .chips{display:none}
+.mode button{border:2px solid var(--ink);background:var(--soft);border-radius:12px;padding:0 10px;min-height:40px;font-weight:700;font-size:14px}
+.mode button[aria-pressed=true]{background:var(--teal);color:#fff}
+.presets{display:flex;gap:6px;overflow-x:auto;width:100%}
+.presets button{flex:none;border:1px solid var(--ink);background:var(--card);border-radius:99px;padding:6px 12px;font-size:14px;font-weight:700;min-height:36px}
+.photo img{width:64px;height:64px;object-fit:cover;border-radius:12px;border:2px solid var(--ink)}
+.photo span{flex:1;font-weight:700;font-size:14px}
+.msg img.pic{display:block;max-width:220px;width:100%;border-radius:12px;margin-bottom:6px}
+.shop{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;white-space:normal}
+.shop b{width:100%;font-size:13px}
+.shop a{font-size:14px;background:#ffd23f;color:#1b1b2f;border:2px solid #1b1b2f;border-radius:99px;padding:5px 12px;text-decoration:none}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;border-top:2px solid var(--line)}
 .chips button{flex:none;border:2px solid #1b1b2f;background:#ffd23f;color:#1b1b2f;border-radius:999px;padding:8px 14px;font-weight:700;min-height:44px}
 #f{display:flex;gap:8px;padding:10px 12px 14px}
@@ -173,9 +187,12 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
   </div>
   <div id="log" aria-live="polite"></div>
   <div class="chips" id="chips"></div>
+  <div class="photo" id="photo" hidden><img id="pImg" alt="Gewähltes Foto"><span id="pTxt">Foto bereit</span><div class="mode"><button type="button" id="mFind" aria-pressed="true">🔍 Erkennen</button><button type="button" id="mEdit" aria-pressed="false">🎨 Bearbeiten</button></div><button type="button" class="icon" id="pDel" title="Foto entfernen">✕</button><div class="presets" id="presets" hidden></div></div>
   <form id="f">
+    <button type="button" class="icon" id="cam" title="Foto machen oder auswählen">📷</button>
+    <input type="file" id="file" accept="image/*" hidden>
     <button type="button" class="icon" id="mic" title="Frage sprechen" hidden>🎤</button>
-    <textarea id="q" rows="1" placeholder="Frag Robby etwas …" aria-label="Deine Frage"></textarea>
+    <textarea id="q" rows="1" placeholder="Frag Robby …" aria-label="Deine Frage"></textarea>
     <button id="send">Fragen</button>
   </form>
   <p class="note" id="note">Robby kann sich irren – bei wichtigen Dingen lieber nachprüfen.</p>
@@ -218,6 +235,8 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
       <div class="box">
         <h3>Gehirn (Gemini-Modell)</h3>
         <select class="in" id="model" aria-label="Gemini-Modell"><option value="">– erst Schlüssel speichern –</option></select>
+        <h3>Bild-Künstler (für Bildbearbeitung)</h3>
+        <select class="in" id="imgModel" aria-label="Gemini-Bildmodell"><option value="">– erst Schlüssel speichern –</option></select>
       </div>
       <div class="box">
         <h3>Robbys Verhalten</h3>
@@ -260,10 +279,12 @@ const log=$('#log'),q=$('#q'),send=$('#send'),fig=$('#robby'),say=$('#say');
 const APP=window.AndroidApp||null;
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const cfg=Object.assign({key:'',model:'',search:true,self:true,speak:false},ls.get('robby-cfg',{}));
+const cfg=Object.assign({key:'',model:'',imgModel:'',search:true,self:true,speak:false},ls.get('robby-cfg',{}));
 const saveCfg=()=>ls.set('robby-cfg',cfg);
 
 const chips=[
+ ['📷 Was ist das?','#foto'],
+ ['🎨 Bild bearbeiten','#edit'],
  ['💡 Tipp des Tages','Gib mir einen überraschenden, nützlichen Tipp des Tages für den Alltag.'],
  ['📰 Was gibt es Neues?','Was sind heute die wichtigsten Nachrichten in Deutschland? Kurz zusammengefasst.'],
  ['🌦 Wetter Berlin','Wie wird das Wetter heute und morgen in Berlin?'],
@@ -297,21 +318,27 @@ function verNum(n){const m=n.match(/gemini-(\d+(?:\.\d+)?)/);return m?parseFloat
 async function loadModels(){
   const r=await http('GET',API+'models?pageSize=200');
   if(r.status!==200)return {error:errText(r)};
-  let list=[];try{list=(JSON.parse(r.text).models||[])}catch(e){}
-  list=list.filter(m=>/gemini/.test(m.name)&&(m.supportedGenerationMethods||[]).includes('generateContent')&&!/image|tts|audio|live|embed|vision|robotics|computer/i.test(m.name));
+  let all=[];try{all=(JSON.parse(r.text).models||[])}catch(e){}
+  const gen=m=>/gemini/.test(m.name)&&(m.supportedGenerationMethods||[]).includes('generateContent');
+  const img=all.filter(m=>gen(m)&&/image/i.test(m.name)).sort((a,b)=>(verNum(b.name)*10-(/preview|exp/.test(b.name)?1:0))-(verNum(a.name)*10-(/preview|exp/.test(a.name)?1:0)));
+  let list=all.filter(m=>/gemini/.test(m.name)&&(m.supportedGenerationMethods||[]).includes('generateContent')&&!/image|tts|audio|live|embed|vision|robotics|computer/i.test(m.name));
   const score=m=>verNum(m.name)*10+(/flash/.test(m.name)?3:0)-(/lite/.test(m.name)?2:0)-(/preview|exp/.test(m.name)?4:0)+(/pro/.test(m.name)?1:0);
   list.sort((a,b)=>score(b)-score(a));
-  return {list};
+  return {list,img};
 }
-function fillModels(list){
-  const s=$('#model');s.innerHTML='';
-  list.forEach(m=>{const o=document.createElement('option');o.value=m.name;o.textContent=(m.displayName||m.name.replace('models/',''))+(m===list[0]?' (empfohlen)':'');s.append(o)});
-  if(!list.some(m=>m.name===cfg.model))cfg.model=list[0]?list[0].name:'';
-  s.value=cfg.model;saveCfg();ls.set('robby-models',list.map(m=>({name:m.name,displayName:m.displayName})));
+function fillSel(sel,list,key){
+  sel.innerHTML='';if(!list.length){const o=document.createElement('option');o.value='';o.textContent='– nicht verfügbar –';sel.append(o)}
+  list.forEach(m=>{const o=document.createElement('option');o.value=m.name;o.textContent=(m.displayName||m.name.replace('models/',''))+(m===list[0]?' (empfohlen)':'');sel.append(o)});
+  if(!list.some(m=>m.name===cfg[key]))cfg[key]=list[0]?list[0].name:'';sel.value=cfg[key];
+}
+function fillModels(list,img){
+  img=img||[];fillSel($('#model'),list,'model');fillSel($('#imgModel'),img,'imgModel');saveCfg();
+  const slim=a=>a.map(m=>({name:m.name,displayName:m.displayName}));
+  ls.set('robby-models',{text:slim(list),img:slim(img)});
 }
 async function gemini(contents,system,search){
   if(!cfg.key)return {error:'Ich brauche zuerst deinen Gemini-Schlüssel. Tippe auf ⚙️.'};
-  if(!cfg.model){const r=await loadModels();if(r.error)return r;fillModels(r.list);if(!cfg.model)return {error:'Kein passendes Gemini-Modell gefunden.'}}
+  if(!cfg.model){const r=await loadModels();if(r.error)return r;fillModels(r.list,r.img);if(!cfg.model)return {error:'Kein passendes Gemini-Modell gefunden.'}}
   const body={systemInstruction:{parts:[{text:system}]},contents,generationConfig:{temperature:.7,maxOutputTokens:1500}};
   if(search)body.tools=[{google_search:{}}];
   let r=await http('POST',API+cfg.model+':generateContent',JSON.stringify(body));
@@ -359,14 +386,22 @@ const knownText=()=>facts.slice(0,100).map(f=>'- '+f.text).join('\n');
 
 /* ===== Chat ===== */
 let hist=ls.get('robby-chat',[]);
-const saveHist=()=>ls.set('robby-chat',hist.slice(-40));
+const saveHist=()=>{const h=hist.slice(-40);let n=0;for(let i=h.length-1;i>=0;i--)if(h[i].img&&++n>8)h[i]=Object.assign({},h[i],{img:undefined});ls.set('robby-chat',h)};
 function mood(m){fig.classList.remove('thinking','talking','happy','searching');if(m)fig.classList.add(m)}
-const clean=t=>t.split('#MERKE:')[0].replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ').trim();
+const clean=t=>t.replace(/^\s*#PRODUKT:.*$/gm,'').split('#MERKE:')[0].replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ').trim();
+const produkt=t=>{const m=t.match(/#PRODUKT:\s*([^\n]+)/);return m?m[1].trim().slice(0,80):''};
 const memos=t=>[...t.matchAll(/#MERKE:\s*([^\n]+)/g)].map(m=>m[1].trim());
 function bubble(m){
   const d=document.createElement('div');d.className='msg '+(m.role==='user'?'me':'bot');
   if(m.role!=='user'){const w=document.createElement('span');w.className='who';w.textContent='Robby';d.append(w)}
+  if(m.img&&/^data:image\/(jpeg|png|webp);base64,/.test(m.img)){const im=document.createElement('img');im.className='pic';im.src=m.img;im.alt='Dein Foto';d.append(im)}
   const t=document.createElement('span');t.className='txt';t.textContent=m.content;d.append(t);
+  if(m.out&&/^data:image\/(jpeg|png|webp);base64,/.test(m.out)){const im=document.createElement('img');im.className='pic';im.style.maxWidth='100%';im.src=m.out;im.alt='Bearbeitetes Bild';d.insertBefore(im,t);
+    const a=document.createElement('div');a.className='act';a.innerHTML='<button type="button" data-a="save">💾 Speichern</button><button type="button" data-a="again">✏️ Weiter bearbeiten</button>';a.dataset.out=m.outId||'';d.append(a);d._out=m.out}
+  if(m.produkt){const s=document.createElement('div');s.className='shop';const h=document.createElement('b');h.textContent='🛒 Wo bekomme ich „'+m.produkt+'“?';s.append(h);
+    const qq=encodeURIComponent(m.produkt);
+    [['Google Shopping','https://www.google.com/search?tbm=shop&q='+qq],['idealo','https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q='+qq],['Amazon','https://www.amazon.de/s?k='+qq],['eBay','https://www.ebay.de/sch/i.html?_nkw='+qq],['Kleinanzeigen','https://www.kleinanzeigen.de/s-'+encodeURIComponent(m.produkt.replace(/\s+/g,'-'))+'/k0']]
+      .forEach(([n,u])=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=n;s.append(a)});d.append(s)}
   if(m.sources&&m.sources.length){const s=document.createElement('div');s.className='src';
     m.sources.forEach(x=>{const a=document.createElement('a');a.href=x.uri;a.target='_blank';a.rel='noopener';a.textContent='🔗 '+x.title;s.append(a)});d.append(s)}
   if(m.sugg){const f=document.createElement('iframe');f.className='sugg';f.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox');f.title='Google-Suchvorschläge';f.srcdoc=m.sugg;d.append(f)}
@@ -375,7 +410,7 @@ function bubble(m){
   log.append(d);log.scrollTop=log.scrollHeight;return d;
 }
 function render(){log.innerHTML='';
-  if(!hist.length)bubble({role:'model',content:'Hi, ich bin Robby! 🤖\nFrag mich alles – ich suche bei Bedarf im Internet nach aktuellen Infos und zeige dir die Quellen. Und ich lerne dazu: Was du mir erzählst, wo du mich korrigierst und was ich selbst recherchiere, kommt in mein Gedächtnis 🧠.'});
+  if(!hist.length)bubble({role:'model',content:'Hi, ich bin Robby! 🤖\nFrag mich alles – ich suche bei Bedarf im Internet nach aktuellen Infos und zeige dir die Quellen. Schick mir mit 📷 ein Foto, dann sage ich dir, was es ist und wo du es bekommst. Und ich lerne dazu: Was du mir erzählst, wo du mich korrigierst und was ich selbst recherchiere, kommt in mein Gedächtnis 🧠.'});
   hist.forEach(bubble);}
 
 function systemText(){
@@ -386,26 +421,98 @@ Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das 
 }
 
 let busy=false,lastAct=Date.now();
+let photo=null,wantEdit=false; // {b64, thumb}
+const PHOTO_Q='Was ist das auf meinem Foto?';
+const PHOTO_TASK=`Die Person hat ein Foto geschickt. Erkenne das Hauptobjekt so genau wie möglich (Art, Marke, Modell, Material – wenn erkennbar). Antworte so:
+1. Was es ist und wofür man es benutzt (2–3 Sätze).
+2. Ungefährer Preis in Euro, falls es ein Produkt ist (mit Google-Suche prüfen und "ca." dazuschreiben).
+3. Wo man es in Deutschland bekommt: konkrete Geschäftsarten oder Ketten und Online-Shops.
+4. Ein kurzer Robbys Tipp (z. B. worauf man beim Kauf achten sollte oder eine günstigere Alternative).
+Wenn du dir unsicher bist, sag es und nenne die 2 wahrscheinlichsten Möglichkeiten. Ist es kein kaufbares Ding (z. B. Tier, Pflanze, Gebäude), erkläre es stattdessen und gib passende Infos.
+Schreibe ganz am Ende, vor eventuellen #MERKE-Zeilen, eine Zeile "#PRODUKT: <kurzer Suchbegriff zum Kaufen, z. B. Marke + Modell>", wenn es etwas Kaufbares ist.`;
 async function ask(text){
-  text=text.trim();if(!text||busy)return;lastAct=Date.now();
+  text=text.trim();const ph=photo;if((!text&&!ph)||busy)return;lastAct=Date.now();
   if(!cfg.key){openPanel('welcome');return}
-  busy=true;send.disabled=true;q.value='';q.style.height='';
-  const um={role:'user',content:text};hist.push(um);bubble(um);saveHist();
+  if(ph&&ph.mode==='edit')return editImage(text,ph);
+  if(!text)text=PHOTO_Q;
+  busy=true;send.disabled=true;q.value='';q.style.height='';clearPhoto();
+  const um={role:'user',content:(ph?'📷 ':'')+text};if(ph)um.img=ph.thumb;hist.push(um);bubble(um);saveHist();
   const wait=bubble({role:'model',content:cfg.search?'🔎 Ich denke nach und schaue nach …':'Ich denke nach …'});
   mood(cfg.search?'searching':'thinking');say.textContent=pick(['Hmm, lass mich überlegen …','Moment, ich schau mal nach …','Gute Frage! Einen Augenblick …']);
   const contents=hist.slice(-14).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}));
   while(contents.length&&contents[0].role!=='user')contents.shift();
+  if(ph){const last=contents[contents.length-1];last.parts=[{inlineData:{mimeType:'image/jpeg',data:ph.b64}},{text:PHOTO_TASK+'\n\nFrage der Person: '+text}]}
   const r=await gemini(contents,systemText(),cfg.search);
   wait.remove();
   if(r.error){bubble({role:'model',content:r.error});hist.pop();saveHist();mood('');say.textContent='Ups!';}
   else{
-    const am={role:'model',content:clean(r.text)||'…',q:text,sources:r.sources,sugg:r.sugg};
+    const am={role:'model',content:clean(r.text)||'…',q:text,sources:r.sources,sugg:r.sugg,produkt:produkt(r.text)};
     hist.push(am);saveHist();bubble(am);
     mood('happy');say.textContent=r.searchFailed?'Die Internetsuche war gerade gesperrt – ich habe aus meinem Wissen geantwortet.':pick(['Hoffe, das hilft dir!','Noch eine Frage? Immer her damit!','Gern geschehen! 😊']);
     memos(r.text).slice(0,2).forEach(m=>learn(m,'gespraech'));
     if(cfg.speak)speak(am.content);
   }
   busy=false;send.disabled=false;lastAct=Date.now();setTimeout(()=>{if(!busy&&!speaking)mood('')},1800);
+}
+
+/* ===== Foto ===== */
+function clearPhoto(){photo=null;wantEdit=false;$('#photo').hidden=true;document.querySelector('.chat').classList.remove('hasPhoto');q.placeholder='Frag Robby …';$('#pImg').removeAttribute('src');$('#file').value=''}
+function shrink(img,max,q){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');
+  c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+$('#cam').addEventListener('click',()=>{if(!cfg.key){openPanel('welcome');return}$('#file').click()});
+$('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f);const img=new Image();
+  img.onload=()=>{const big=shrink(img,1600,.85),thumb=shrink(img,360,.7);URL.revokeObjectURL(url);
+    setPhoto(big,thumb,wantEdit?'edit':'find')};
+  img.onerror=()=>{URL.revokeObjectURL(url);say.textContent='Das Bild konnte ich nicht öffnen.'};img.src=url});
+$('#pDel').addEventListener('click',clearPhoto);
+const PRESETS=['Hintergrund entfernen (weiß)','Bild verbessern, schärfer und heller','Als Comic zeichnen','Als Ölgemälde','Lustigen Hut aufsetzen','Winterlandschaft daraus machen','In Schwarz-Weiß, edel'];
+$('#presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" data-p="${i}">${p}</button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ask(PRESETS[b.dataset.p])});
+function setMode(m){if(!photo)return;photo.mode=m;$('#mFind').setAttribute('aria-pressed',m==='find');$('#mEdit').setAttribute('aria-pressed',m==='edit');
+  $('#presets').hidden=m!=='edit';$('#pTxt').textContent=m==='edit'?'Was soll ich ändern?':'Was möchtest du wissen?';
+  q.placeholder=m==='edit'?'Was ändern?':'Deine Frage …';}
+function setPhoto(big,thumb,mode){photo={b64:big.split(',')[1],thumb};$('#pImg').src=thumb;$('#photo').hidden=false;document.querySelector('.chat').classList.add('hasPhoto');setMode(mode);
+  mood('happy');say.textContent=mode==='edit'?'Ich hol meinen Pinsel! Was soll ich ändern? 🎨':'Oh, ein Foto! Was möchtest du darüber wissen?';setTimeout(()=>mood(''),1500);q.focus()}
+$('#mFind').addEventListener('click',()=>setMode('find'));
+$('#mEdit').addEventListener('click',()=>setMode('edit'));
+
+/* ===== Bildbearbeitung ===== */
+const outs={};
+async function geminiImage(ph,text){
+  if(!cfg.imgModel){const r=await loadModels();if(r.error)return r;fillModels(r.list,r.img);if(!cfg.imgModel)return {error:'Für deinen Gemini-Schlüssel gibt es gerade kein Bildmodell – Bildbearbeitung geht deshalb leider nicht.'}}
+  const body={contents:[{role:'user',parts:[{inlineData:{mimeType:'image/jpeg',data:ph.b64}},{text:'Bearbeite dieses Bild: '+text+'\nGib das bearbeitete Bild zurück und schreibe dazu einen kurzen Satz auf Deutsch, was du geändert hast.'}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}};
+  const r=await http('POST',API+cfg.imgModel+':generateContent',JSON.stringify(body));
+  if(r.status===429)return {error:'Die Bildbearbeitung geht gerade nicht: Das Gratis-Limit ist erreicht, oder Google bietet Bildbearbeitung für deinen Schlüssel nur im kostenpflichtigen Tarif an. Versuch es später nochmal.'};
+  if(r.status!==200)return {error:errText(r)};
+  let d;try{d=JSON.parse(r.text)}catch(e){return {error:'Unverständliche Antwort von Google.'}}
+  const parts=((((d.candidates||[])[0]||{}).content||{}).parts)||[];
+  let img=null,txt='';
+  parts.forEach(p=>{const id=p.inlineData||p.inline_data;if(id&&/^image\//.test(id.mimeType||id.mime_type||'')&&!img)img='data:'+(id.mimeType||id.mime_type)+';base64,'+id.data;else if(p.text)txt+=p.text});
+  if(!img)return {error:'Das Bild konnte ich nicht bearbeiten.'+(txt?' Google sagt: '+txt.trim().slice(0,200):' Versuch eine andere Beschreibung.')};
+  return {img,text:clean(txt)};
+}
+function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
+async function editImage(text,ph){
+  if(!text){say.textContent='Schreib mir, was ich am Bild ändern soll – oder tippe auf einen Vorschlag.';photo=ph;q.focus();return}
+  busy=true;send.disabled=true;q.value='';q.style.height='';clearPhoto();q.placeholder='Frag Robby …';
+  const um={role:'user',content:'🎨 '+text,img:ph.thumb};hist.push(um);bubble(um);saveHist();
+  const wait=bubble({role:'model',content:'🎨 Ich male … das kann bis zu einer Minute dauern.'});
+  mood('thinking');say.textContent=pick(['Pinsel raus, los geht\'s!','Ich zaubere gerade …','Einen Moment, ich male …']);
+  const r=await geminiImage(ph,text);wait.remove();
+  if(r.error){bubble({role:'model',content:r.error});hist.pop();saveHist();mood('');say.textContent='Ups!'}
+  else{
+    const id='o'+Date.now();outs[id]=r.img;let small=r.img;
+    try{small=shrink(await loadImg(r.img),640,.8)}catch(e){}
+    const am={role:'model',content:r.text||'Fertig! So sieht es jetzt aus.',out:small,outId:id};
+    hist.push(am);saveHist();bubble(am);mood('happy');say.textContent=pick(['Ta-da! 🎨','Na, wie gefällt dir das?','Fertig gemalt!']);
+  }
+  busy=false;send.disabled=false;lastAct=Date.now();setTimeout(()=>{if(!busy&&!speaking)mood('')},1800);
+}
+async function saveImage(src){
+  const m=src.match(/^data:(image\/\w+);base64,(.+)$/);if(!m)return;
+  if(APP&&APP.bildSpeichern){say.textContent=APP.bildSpeichern(m[2],m[1])?'💾 Gespeichert in Bilder › Robby':'Speichern hat nicht geklappt.';return}
+  const a=document.createElement('a');a.href=src;a.download='Robby_'+Date.now()+'.'+(m[1].split('/')[1]==='jpeg'?'jpg':m[1].split('/')[1]);document.body.append(a);a.click();a.remove();say.textContent='💾 Bild wird heruntergeladen.';
 }
 
 /* ===== Selbstlernen ===== */
@@ -451,7 +558,7 @@ window.zurueck=()=>closePanels();
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closePanels));
 function fillSettings(){
   $('#key').value=cfg.key;$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
-  const ml=ls.get('robby-models',[]);if(ml.length&&$('#model').options.length<2)fillModels(ml);
+  const ml=ls.get('robby-models',{});const mt=Array.isArray(ml)?ml:(ml.text||[]);if(mt.length&&$('#model').options.length<2)fillModels(mt,ml.img||[]);
   if(APP&&APP.version){$('#updBox').hidden=false;$('#updTxt').textContent='Version '+APP.version()}
 }
 async function saveKey(k,msgEl){
@@ -459,7 +566,7 @@ async function saveKey(k,msgEl){
   cfg.key=k;cfg.model='';msgEl.className='';msgEl.textContent='Ich teste den Schlüssel …';
   const r=await loadModels();
   if(r.error){msgEl.className='bad';msgEl.textContent=r.error;return false}
-  fillModels(r.list);saveCfg();updateDot();
+  fillModels(r.list,r.img);saveCfg();updateDot();
   msgEl.className='ok';msgEl.textContent='✓ Klappt! Robby denkt jetzt mit '+(($('#model').selectedOptions[0]||{}).textContent||'Gemini')+'.';
   return true;
 }
@@ -469,11 +576,13 @@ function updateDot(){$('#dot').classList.toggle('off',!cfg.key);$('#voice').setA
 $('#f').addEventListener('submit',e=>{e.preventDefault();ask(q.value)});
 q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask(q.value)}});
 q.addEventListener('input',()=>{q.style.height='auto';q.style.height=Math.min(q.scrollHeight,140)+'px'});
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ask(chips[b.dataset.i][1])});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#foto'||c==='#edit'){wantEdit=c==='#edit';$('#cam').click()}else ask(c)});
 $('#clear').addEventListener('click',()=>{stopSpeak();hist=[];saveHist();render();mood('happy');say.textContent=pick(['Neues Gespräch – was möchtest du wissen?','Ich bin bereit!'])});
 async function copy(t){if(APP&&APP.kopieren)return APP.kopieren(t);try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
 log.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;const msg=b.closest('.msg');const txt=msg.querySelector('.txt').textContent;lastAct=Date.now();
+  if(b.dataset.a==='save'){const id=b.parentElement.dataset.out;saveImage(outs[id]||msg._out);return}
+  if(b.dataset.a==='again'){const id=b.parentElement.dataset.out;const src=outs[id]||msg._out;try{const im=await loadImg(src);setPhoto(shrink(im,1600,.9),shrink(im,360,.7),'edit')}catch(err){}return}
   if(b.dataset.a==='copy')b.textContent=(await copy(txt))?'Kopiert ✓':'Nicht möglich';
   else if(b.dataset.a==='speak')speaking?stopSpeak():speak(txt);
   else if(b.dataset.a==='good'){b.textContent='👍 Danke!';b.disabled=true;mood('happy');say.textContent='Juhu, das merke ich mir!';learn('Diese Art Antwort fand die Person hilfreich: '+msg.dataset.q.slice(0,120),'gespraech');setTimeout(()=>mood(''),1500)}
@@ -502,6 +611,7 @@ $('#keyShow').addEventListener('click',()=>{const k=$('#key');k.type=k.type==='p
 $('#keySave').addEventListener('click',()=>saveKey($('#key').value,$('#keyMsg')));
 $('#keyDel').addEventListener('click',()=>{cfg.key='';cfg.model='';saveCfg();$('#key').value='';$('#keyMsg').textContent='Schlüssel gelöscht.';updateDot()});
 $('#model').addEventListener('change',e=>{cfg.model=e.target.value;saveCfg()});
+$('#imgModel').addEventListener('change',e=>{cfg.imgModel=e.target.value;saveCfg()});
 $('#optSearch').addEventListener('change',e=>{cfg.search=e.target.checked;saveCfg()});
 $('#optSelf').addEventListener('change',e=>{cfg.self=e.target.checked;saveCfg()});
 $('#optSpeak').addEventListener('change',e=>{cfg.speak=e.target.checked;saveCfg();updateDot()});

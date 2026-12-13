@@ -10,7 +10,13 @@ import android.os.Bundle;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.content.ContentValues;
+import android.os.Build;
+import android.os.Parcelable;
+import android.provider.MediaStore;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -29,6 +35,9 @@ import org.json.JSONObject;
 /** Robby: zeigt die Robby-Seite und verbindet sie mit Gemini, Sprachausgabe, Mikrofon und Updates. */
 public class MainActivity extends Activity {
     private static final int SPRACHE = 42;
+    private static final int FOTO = 43;
+    private ValueCallback<Uri[]> fotoCallback;
+    private Uri kameraUri;
     private static final String GEMINI = "https://generativelanguage.googleapis.com/";
     private WebView web;
     private TextToSpeech tts;
@@ -71,11 +80,53 @@ public class MainActivity extends Activity {
                 return false;
             }
         });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fotoCallback != null) fotoCallback.onReceiveValue(null);
+                fotoCallback = cb;
+                fotoWaehlen();
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bruecke(), "AndroidApp");
         setContentView(web);
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Auswahl: Kamera (Foto landet in Bilder/Robby) oder Galerie. */
+    private void fotoWaehlen() {
+        Intent galerie = new Intent(Intent.ACTION_GET_CONTENT);
+        galerie.setType("image/*");
+        galerie.addCategory(Intent.CATEGORY_OPENABLE);
+        ArrayList<Parcelable> extra = new ArrayList<>();
+        kameraUri = null;
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Images.Media.DISPLAY_NAME, "Robby_" + System.currentTimeMillis() + ".jpg");
+            cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            if (Build.VERSION.SDK_INT >= 29) cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Robby");
+            kameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (kameraUri != null) {
+                Intent kamera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                kamera.putExtra(MediaStore.EXTRA_OUTPUT, kameraUri);
+                kamera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                extra.add(kamera);
+            }
+        } catch (Exception e) { kameraUri = null; }
+        Intent wahl = Intent.createChooser(galerie, "Foto für Robby");
+        wahl.putExtra(Intent.EXTRA_INITIAL_INTENTS, extra.toArray(new Parcelable[0]));
+        try { startActivityForResult(wahl, FOTO); }
+        catch (ActivityNotFoundException e) {
+            if (fotoCallback != null) { fotoCallback.onReceiveValue(null); fotoCallback = null; }
+            Toast.makeText(this, "Keine Kamera- oder Galerie-App gefunden.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void kameraAufraeumen() {
+        if (kameraUri != null) { try { getContentResolver().delete(kameraUri, null, null); } catch (Exception e) {} kameraUri = null; }
     }
 
     private void oeffnenExtern(String u) {
@@ -153,6 +204,24 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return false; }
         }
 
+        /** Bearbeitetes Bild in Bilder/Robby speichern. */
+        @JavascriptInterface
+        public boolean bildSpeichern(String base64, String mime) {
+            try {
+                byte[] daten = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+                String endung = mime.contains("png") ? "png" : mime.contains("webp") ? "webp" : "jpg";
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.Images.Media.DISPLAY_NAME, "Robby_" + System.currentTimeMillis() + "." + endung);
+                cv.put(MediaStore.Images.Media.MIME_TYPE, mime);
+                if (Build.VERSION.SDK_INT >= 29) cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Robby");
+                Uri u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                if (u == null) return false;
+                try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(daten); }
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Bild gespeichert (Galerie › Robby)", Toast.LENGTH_SHORT).show());
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
         @JavascriptInterface
         public void oeffnen(String url) { if (url != null && url.startsWith("https://")) oeffnenExtern(url); }
 
@@ -170,6 +239,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == FOTO) {
+            Uri[] ergebnis = null;
+            if (res == RESULT_OK) {
+                if (data != null && data.getData() != null) { ergebnis = new Uri[]{ data.getData() }; if (data.getData().equals(kameraUri)) kameraUri = null; else kameraAufraeumen(); }
+                else if (kameraUri != null) { ergebnis = new Uri[]{ kameraUri }; kameraUri = null; }
+            } else kameraAufraeumen();
+            if (fotoCallback != null) { fotoCallback.onReceiveValue(ergebnis); fotoCallback = null; }
+            return;
+        }
         if (req != SPRACHE) return;
         String t = "";
         if (res == RESULT_OK && data != null) {
