@@ -424,6 +424,19 @@ public class MainActivity extends Activity {
             return out.toString();
         }
 
+        /** Offline-Datei aus der App lesen (data/…), .gz wird entpackt. Leer, wenn nicht vorhanden. */
+        @JavascriptInterface
+        public String datei(String pfad) {
+            if (pfad == null || !pfad.matches("data/[A-Za-z0-9_.-]+")) return "";
+            try (InputStream roh = getAssets().open(pfad);
+                 InputStream in = pfad.endsWith(".gz") ? new java.util.zip.GZIPInputStream(roh, 65536) : roh;
+                 java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream()) {
+                byte[] buf = new byte[65536]; int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                return bo.toString("UTF-8");
+            } catch (Exception e) { return ""; }
+        }
+
         @JavascriptInterface
         public void oeffnen(String url) { if (url != null && url.startsWith("https://")) oeffnenExtern(url); }
 

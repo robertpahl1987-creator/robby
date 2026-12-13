@@ -158,6 +158,10 @@ a{color:var(--teal);font-weight:700}
 .wx .src2{display:block;font-size:11px;padding:0 12px 8px;opacity:.85}
 .wx .src2 a{color:#fff}
 .warnbar{margin:0 0 4px;background:#ffb703;color:#1b1b2f;border:2px solid #1b1b2f;border-radius:16px;padding:10px 14px;font-weight:700;white-space:pre-wrap;align-self:stretch}
+.hsugg{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 0}
+.hsugg button{flex:none;border:2px solid var(--ink);background:var(--soft);border-radius:99px;padding:6px 12px;font-weight:700;font-size:14px;min-height:40px}
+.dict{margin-top:10px;border:2px solid var(--ink);border-radius:16px;background:var(--card);padding:10px 12px;white-space:normal}
+.dict b{font-family:"Fredoka",sans-serif;font-size:17px}.dict ul{margin:6px 0 0;padding-left:18px}.dict small{display:block;font-size:11px;opacity:.7;margin-top:6px}
 .fp{margin-top:10px;border:2px solid var(--ink);border-radius:18px;overflow:hidden;background:#fff;color:#1b1b2f;white-space:normal}
 .fp h4{margin:0;padding:10px 12px;background:#f0d722;font-family:"Fredoka",sans-serif;font-size:16px}
 .fp .dep{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:7px 12px;border-top:1px solid #0001;font-size:14px}
@@ -358,6 +362,7 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
   </div>
   <div id="log" aria-live="polite"></div>
   <div class="chips" id="chips"></div>
+  <div class="hsugg" id="hsugg" hidden></div>
   <div class="photo" id="photo" hidden><img id="pImg" alt="Gewähltes Foto"><span id="pTxt">Foto bereit</span><div class="mode" id="modes"></div><button type="button" class="icon" id="pDel" title="Foto entfernen">✕</button><div class="presets" id="presets" hidden></div></div>
   <form id="f">
     <button type="button" class="icon" id="cam" title="Foto machen oder auswählen">📷</button>
@@ -711,6 +716,7 @@ function bubble(m){
     const a=document.createElement('div');a.className='act';a.innerHTML='<button type="button" data-a="save">💾 Speichern</button><button type="button" data-a="again">✏️ Weiter bearbeiten</button>';a.dataset.out=m.outId||'';d.append(a);d._out=m.out}
   if(m.wetter&&m.wetter.cur)d.append(wxCard(m.wetter));
   if(m.fahrplan&&m.fahrplan.typ)d.append(fpCard(m.fahrplan));
+  if(m.dict&&m.dict.e&&Array.isArray(m.dict.e.t))d.append(dictCard(m.dict.e,m.dict.dir));
   if(m.produkt){const s=document.createElement('div');s.className='shop';const h=document.createElement('b');h.textContent='🛒 Wo bekomme ich „'+m.produkt+'“?';s.append(h);
     const qq=encodeURIComponent(m.produkt);
     [['Google Shopping','https://www.google.com/search?tbm=shop&q='+qq],['idealo','https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q='+qq],['Amazon','https://www.amazon.de/s?k='+qq],['eBay','https://www.ebay.de/sch/i.html?_nkw='+qq],['Kleinanzeigen','https://www.kleinanzeigen.de/s-'+encodeURIComponent(m.produkt.replace(/\s+/g,'-'))+'/k0']]
@@ -734,7 +740,7 @@ Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätz
 Programmieren: Wenn die Person Code möchte, bist du ein erfahrener Programmierer. Schreibe vollständigen, lauffähigen Code in einem Codeblock mit Sprachangabe (\`\`\`html, \`\`\`python, \`\`\`javascript …), keine Platzhalter wie "…". Webseiten, Spiele und Tools baust du als EINE eigenständige HTML-Datei (CSS und JavaScript eingebettet, keine externen Bilder), schön gestaltet, fürs Handy bedienbar, mit hochwertiger, detailreicher Grafik (Canvas/SVG). Erkläre vorher in 1–2 Sätzen, was der Code macht, und danach kurz, wie man ihn benutzt. Bei Änderungswünschen gib wieder den kompletten Code aus. Die Längenbegrenzung gilt für Code nicht. Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Live-Fahrplandaten (BVG/VBB) und Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
-Was du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Handy-Kalender (Termine lesen, nur in der App), Fotos erkennen (Produkt + wo kaufen), 3D-Druck-Doktor (Foto vom Druck → Fehler und Lösung), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
+Was du alles kannst (alles automatisch, es gibt kein Menü – die Person sagt einfach, was sie will): Fragen beantworten, im Internet suchen, Wetter mit Vorhersage, Live-Fahrplan BVG/VBB, Offline-Haltestellenliste und Offline-Wörterbuch Deutsch↔Englisch, Handy-Kalender (Termine lesen, nur in der App), Fotos erkennen (Produkt + wo kaufen), 3D-Druck-Doktor (Foto vom Druck → Fehler und Lösung), Bilder bearbeiten (Foto schicken + sagen, was geändert werden soll), Text auf Fotos übersetzen, Briefe erklären, Kassenbons ins Haushaltsbuch, Erinnerungen, Geburtstage mit Geschenkideen, Morgen-Briefing, Quiz, Programmieren mit Code-Vorschau, Tagebuch, Wissenskarten, Kleiderschrank mit Outfits (Level ${level()}), Gedächtnis auf allen Geräten.
 Aktionen: Möchte die Person eine dieser Ansichten oder Funktionen, schreibe am Ende genau eine Zeile "#AKTION: briefing" bzw. quiz:englisch, quiz:allgemein, quiz:berlin, quiz:wissen, spar, geburtstage, tagebuch, karten, kleiderschrank, gedaechtnis, erinnerungen, einstellungen, lernen, vorlesen, leise, tanzen, feiern, musik, musikaus, abzeichen.
 Outfit: Soll Robby etwas anziehen oder die Farbe wechseln, schreibe "#OUTFIT: <Teil oder Farbe>" (Teile: ${OUTFITS.map(o=>o.name+(level()<o.lvl?' (ab Level '+o.lvl+')':'')).join(', ')}; Farben: ${COLORS.map(c=>c.name).join(', ')}; "ohne" = alles ausziehen).
 Ausgaben: Erzählt die Person, dass sie etwas bezahlt hat (z. B. „20 € bei Rewe“), schreibe "#AUSGABE: Laden | Betrag | Kategorie" (Kategorien: ${KATS.join(', ')}).
@@ -850,7 +856,7 @@ async function ask(text){
   if(ph&&ph.mode==='bon')return processBon(ph,text);
   if(ph&&ph.mode==='tr'){stat('tr');const lang=text.trim()||'Deutsch';text='Übersetze den Text auf dem Foto ins '+lang.replace(/^(auf|ins|in)\s+/i,'');ph.task=TR_TASK(lang)}
   if(!text)text=(ph&&ph.q)||PHOTO_Q;
-  busy=true;send.disabled=true;q.value='';q.style.height='';clearPhoto();
+  busy=true;send.disabled=true;q.value='';q.style.height='';clearPhoto();$('#hsugg').hidden=true;
   sfx('senden');const um={role:'user',content:(ph?'📷 ':'')+text,ts:Date.now()};if(ph)um.img=ph.thumb;hist.push(um);bubble(um);saveHist();
   const wait=bubble({role:'model',content:cfg.search?'🔎 Ich denke nach und schaue nach …':'Ich denke nach …'});
   mood(cfg.search?'searching':'thinking');say.textContent=pick(['Hmm, lass mich überlegen …','Moment, ich schau mal nach …','Gute Frage! Einen Augenblick …']);
@@ -861,6 +867,10 @@ async function ask(text){
     if(wx)contents[contents.length-1].parts.push({text:wxText(wx)+'\nBeantworte die Wetterfrage anhand dieser Daten (nicht raten, nicht suchen), kurz und mit praktischem Tipp (z. B. Jacke, Schirm, Glätte).'})}
   if(!ph&&KALRE.test(text)&&APP&&APP.termine&&!cfg.kal){if(!kalOk()){pendingKal=text;bubble({role:'model',content:'📅 Darf ich dafür in deinen Handy-Kalender schauen? Android fragt dich gleich.'});wait.remove();mood('');busy=false;send.disabled=false;APP.kalenderAnfragen();hist.pop();saveHist();return}cfg.kal=true;saveCfg()}
   if(!ph&&cfg.kal&&KALRE.test(text)){const tl=termine(/woche|nächste|7|sieben/i.test(text)?8:/morgen/i.test(text)?2:2);contents[contents.length-1].parts.push({text:'Termine aus dem Handy-Kalender der Person:\n'+(termText(tl)||'(keine Termine)')+'\nBeantworte die Frage anhand dieser Termine.'})}
+  let dk=null;
+  if(!ph){const m=text.match(DICTRE);if(m){const w=(m[1]||m[3]||'').trim(),dir=/englisch/i.test(m[2]||m[4])?'de_en':'en_de';const e=w&&await nachschlagen(w,dir);
+    if(e){dk={e,dir};contents[contents.length-1].parts.push({text:'Offline-Wörterbuch ('+(dir==='de_en'?'Deutsch→Englisch':'Englisch→Deutsch')+'): '+e.w+' = '+e.t.join(', ')+'. Nutze das, erkläre kurz Unterschiede und gib einen Beispielsatz.'});
+      if(navigator.onLine===false){wait.remove();const am={role:'model',content:'📴 Offline-Antwort aus meinem Wörterbuch:',q:text,dict:dk};hist.push(am);saveHist();bubble(am);busy=false;send.disabled=false;mood('');return}}}}
   let fp=null;
   if(!ph&&!wx&&isTransitQ(text)){say.textContent='🚌 Ich schaue in den Fahrplan …';try{fp=await fahrplan(text)}catch(e){}
     if(fp)contents[contents.length-1].parts.push({text:fpText(fp)+'\nBeantworte die Frage anhand dieser Live-Daten, kurz (nächste 2–3 passende Fahrten bzw. beste Verbindung). Nicht raten.'});
@@ -870,9 +880,10 @@ async function ask(text){
   wait.remove();
   if(r.error&&fp){const am={role:'model',content:'Hier sind die Live-Daten. (Gemini war gerade nicht erreichbar.)',q:text,fahrplan:fp};hist.push(am);saveHist();bubble(am);mood('');}
   else if(r.error&&wx){const am={role:'model',content:'Hier ist das Wetter für '+wx.ort+'. (Gemini war gerade nicht erreichbar, deshalb nur die Daten.)',q:text,wetter:wx};hist.push(am);saveHist();bubble(am);mood('');}
+  else if(r.error&&dk){const am={role:'model',content:'Gemini ist gerade nicht erreichbar – hier aus meinem Offline-Wörterbuch:',q:text,dict:dk};hist.push(am);saveHist();bubble(am);mood('')}
   else if(r.error){bubble({role:'model',content:r.error});hist.pop();saveHist();mood('');say.textContent='Ups!';sfx('fehler')}
   else{
-    const am={role:'model',content:clean(r.text)||'…',q:text,sources:wx||fp?[]:r.sources,sugg:wx||fp?'':r.sugg,produkt:produkt(r.text)};if(wx)am.wetter=wx;if(fp)am.fahrplan=fp;
+    const am={role:'model',content:clean(r.text)||'…',q:text,sources:wx||fp?[]:r.sources,sugg:wx||fp?'':r.sugg,produkt:produkt(r.text)};if(wx)am.wetter=wx;if(fp)am.fahrplan=fp;if(dk)am.dict=dk;
     hist.push(am);saveHist();bubble(am);sfx('antwort');if(/```/.test(am.content))stat('code');if(wx)stat('wetter');if(fp)stat('fahrplan');
     mood('happy');say.textContent=r.searchFailed?'Die Internetsuche war gerade gesperrt – ich habe aus meinem Wissen geantwortet.':pick(['Hoffe, das hilft dir!','Noch eine Frage? Immer her damit!','Gern geschehen! 😊']);
     memos(r.text).slice(0,2).forEach(m=>learn(m,'gespraech'));
@@ -1428,6 +1439,35 @@ async function warnShow(){if(!warnGeo)return;const w=await warnings(warnGeo.lat,
   const key='robby-warn-'+today();if(!APP&&!ls.get(key,false)){ls.set(key,true);try{if('Notification' in window&&Notification.permission==='granted')new Notification('⚠️ Robby: Wetter-Warnung',{body:w.join('\n'),icon:'icon-512.png'})}catch(e){}}}
 setInterval(()=>{if(cfg.warn&&document.visibilityState==='visible')warnShow()},3*3600e3);
 
+/* ===== Offline-Daten (Haltestellen, Wörterbuch) ===== */
+async function ladeDaten(pfad){
+  if(APP&&APP.datei){const s=APP.datei(pfad);return s||null}
+  try{const r=await fetch(pfad);if(!r.ok)return null;
+    if(pfad.endsWith('.gz')){if(!('DecompressionStream' in window))return null;return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()}
+    return await r.text()}catch(e){return null}}
+let stopsP=null;
+function stops(){if(!stopsP)stopsP=ladeDaten('data/haltestellen.json').then(s=>{try{return (JSON.parse(s).h||[]).map(x=>({n:String(x[0]),k:norm(x[0]),la:+x[1],lo:+x[2]}))}catch(e){return []}});return stopsP}
+const norm=s=>String(s).toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/\(berlin\)|\bberlin\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+async function stopSuche(q,n){const l=await stops();const k=norm(q);if(!k||!l.length)return [];
+  const a=[],b=[];for(const s of l){const i=s.k.indexOf(k);if(i<0)continue;(i===0||s.k.split(' ').some(w=>w.startsWith(k))?a:b).push(s);if(a.length>=n)break}
+  return a.concat(b).slice(0,n||6)}
+async function stopExakt(q){const l=await stops();const k=norm(q);if(!k)return null;return l.find(s=>s.k===k)||l.find(s=>s.k.startsWith(k+' '))||(await stopSuche(q,1))[0]||null}
+const HSRE=/(?:^|\s)(?:ab|von|nach|bis|an der|an|am|haltestelle|bahnhof|station)\s+([^?!.,]{2,40})$/i;
+let hsT=0;
+q.addEventListener('input',()=>{clearTimeout(hsT);hsT=setTimeout(async()=>{const m=q.value.match(HSRE);const box=$('#hsugg');
+  if(!m||!/(fähr|fahr|abfahrt|bahn|bus|tram|verbindung|komm|nach|von|ab )/i.test(q.value)){box.hidden=true;return}
+  const l=await stopSuche(m[1],6);box.innerHTML='';if(!l.length){box.hidden=true;return}
+  l.forEach(s=>{const b=document.createElement('button');b.type='button';b.textContent='🚏 '+s.n;b.addEventListener('click',()=>{q.value=q.value.slice(0,q.value.length-m[1].length)+s.n+' ';box.hidden=true;q.focus()});box.append(b)});box.hidden=false},180)});
+let dictP={};
+function dict(dir){if(!dictP[dir])dictP[dir]=ladeDaten('data/woerterbuch_'+dir+'.tsv.gz').then(s=>{const m=new Map();if(s)for(const z of s.split('\n')){const i=z.indexOf('\t');if(i>0){const w=z.slice(0,i);const k=w.toLowerCase();if(!m.has(k))m.set(k,{w,t:z.slice(i+1).split(' | ')})}}return m});return dictP[dir]}
+async function nachschlagen(wort,dir){const m=await dict(dir);if(!m.size)return null;const k=String(wort).toLowerCase().trim();
+  let e=m.get(k)||m.get(k.replace(/^(der|die|das|ein|eine|to|the|a|an)\s+/,''));if(e)return e;
+  for(const [kk,v] of m){if(kk.startsWith(k)&&kk.length<=k.length+3)return v}return null}
+const DICTRE=/\b(?:was hei(?:ß|ss)t|wie sagt man|übersetz\w*|was bedeutet)\s+[„"']?(.{1,40}?)[“"']?\s+(?:auf|in|ins)\s+(englisch|deutsch)\b|^[„"']?([a-zäöüß' -]{1,40}?)[“"']?\s+(?:auf|in|ins)\s+(englisch|deutsch)\s*\??$/i;
+function dictCard(e,dir){const d=document.createElement('div');d.className='dict';const b=document.createElement('b');b.textContent=(dir==='de_en'?'🇩🇪 ':'🇬🇧 ')+e.w+' → '+(dir==='de_en'?'🇬🇧':'🇩🇪');
+  const u=document.createElement('ul');e.t.slice(0,8).forEach(x=>{const li=document.createElement('li');li.textContent=x;u.append(li)});
+  const s=document.createElement('small');s.textContent='Offline-Wörterbuch: WikDict (Wiktionary), CC BY-SA 3.0';d.append(b,u,s);return d}
+
 /* ===== Fahrplan (BVG/VBB live, ohne Schlüssel) ===== */
 const TRHOSTS=['https://v6.bvg.transport.rest/','https://v6.vbb.transport.rest/'];
 async function trGet(path){for(const h of TRHOSTS){const r=await getJSON(h+path);if(r)return r}return null}
@@ -1437,7 +1477,7 @@ const PRODUCT={bus:['Bus','#a5027d'],tram:['Tram','#cc0a22'],subway:['U','#115d9
 function trClean(s){return String(s||'').replace(/[?!.]+$/,'').replace(/\b(fährt|kommt|ab|heute|morgen|jetzt|gleich|bitte|der|die|das|den|nächste[nrs]?|bus|bahn|tram)\b\s*$/gi,'').trim()}
 function trParse(t){let m=t.match(/\bvon\s+(.+?)\s+(?:nach|bis|zum|zur)\s+(.+?)(?:\s+(?:um|ab|heute|morgen)\b.*)?[?!.]*$/i);if(m)return {von:trClean(m[1]),nach:trClean(m[2])};
   m=t.match(/\b(?:ab|an der|an|am|bei|von|haltestelle|bahnhof|station)\s+((?:S\+U|S|U)?\s*[A-ZÄÖÜ0-9][^?!.,]*)/);if(m)return {ab:trClean(m[1])};return null}
-async function trStop(q){const r=await trGet('locations?query='+encodeURIComponent(q)+'&results=1&poi=false&addresses=false&language=de');const s=Array.isArray(r)&&r[0];return s&&s.id?{id:String(s.id),name:String(s.name)}:null}
+async function trStop(q){try{const ex=await stopExakt(q);if(ex)q=ex.n}catch(e){}const r=await trGet('locations?query='+encodeURIComponent(q)+'&results=1&poi=false&addresses=false&language=de');const s=Array.isArray(r)&&r[0];return s&&s.id?{id:String(s.id),name:String(s.name)}:null}
 function trWhen(t){const m=t.match(/\bum\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr)?\b/i);const morgen=/\bmorgen\b/i.test(t);if(!m&&!morgen)return '';
   const d=new Date();if(morgen)d.setDate(d.getDate()+1);if(m){d.setHours(+m[1],+(m[2]||0),0,0)}else d.setHours(7,0,0,0);if(!morgen&&d<Date.now()-6e5)d.setDate(d.getDate()+1);return '&when='+encodeURIComponent(d.toISOString())+'&departure='+encodeURIComponent(d.toISOString())}
 async function fahrplan(text){

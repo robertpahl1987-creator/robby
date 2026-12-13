@@ -1,0 +1,37 @@
+name: Offline-Daten aktualisieren
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 2 * *'   # monatlich
+  push:
+    branches: [ main ]
+    paths: [ 'scripts/daten.py', '.github/workflows/daten.yml' ]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  daten:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Daten laden und aufbereiten
+        run: STAND=$(date +%Y-%m-%d) python scripts/daten.py
+      - name: Ins Repo legen
+        run: |
+          git config user.name "Robby Bot"
+          git config user.email "robert.pahl1987@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "Keine Änderungen"; exit 0; fi
+          git commit -m "Offline-Daten aktualisiert ($(date +%Y-%m-%d))"
+          git pull --rebase -q
+          git push
+          echo "GEAENDERT=1" >> $GITHUB_ENV
+      - name: App neu bauen
+        if: env.GEAENDERT == '1'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh workflow run build.yml --ref main
