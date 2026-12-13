@@ -1840,7 +1840,7 @@ $('#optSelf').addEventListener('change',e=>{cfg.self=e.target.checked;saveCfg()}
 $('#optSpeak').addEventListener('change',e=>{cfg.speak=e.target.checked;saveCfg();updateDot()});
 $('#wGo').addEventListener('click',async()=>{if(await saveKey($('#wKey').value,$('#wMsg'))){$('#welcome').hidden=true;mood('happy');say.textContent='Danke! Jetzt kann ich richtig denken. Frag mich was!';setTimeout(()=>mood(''),1600)}});
 $('#updBtn').addEventListener('click',()=>{if(APP&&APP.updateSuchen){$('#updTxt').textContent='Suche nach Update …';APP.updateSuchen()}});
-window.updateStatus=t=>{const [art,v]=String(t).split(':');const map={aktuell:'Version '+v+' – du bist aktuell.',lade:'Neue Version '+v+' wird geladen …',bereit:'Version '+v+' bereit – bitte Installation bestätigen.',erlaubnis:'Update '+v+' da – bitte „Aus dieser Quelle zulassen“ erlauben.',offline:'Version '+v+' – Update-Prüfung gerade nicht möglich.'};$('#updTxt').textContent=map[art]||t;const w=$('#wVer');if(w)w.textContent=map[art]||t};
+window.updateStatus=t=>{const [art,v]=String(t).split(':');const map={still:'Update '+v+' wird automatisch installiert, sobald du Robby verlässt.',aktuell:'Version '+v+' – du bist aktuell.',lade:'Neue Version '+v+' wird geladen …',bereit:'Version '+v+' bereit – bitte Installation bestätigen.',erlaubnis:'Update '+v+' da – bitte „Aus dieser Quelle zulassen“ erlauben.',offline:'Version '+v+' – Update-Prüfung gerade nicht möglich.'};$('#updTxt').textContent=map[art]||t;const w=$('#wVer');if(w)w.textContent=map[art]||t};
 window.appWieder=()=>{lastAct=Date.now();if(sync.code)syncNow()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});

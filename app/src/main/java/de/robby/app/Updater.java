@@ -19,8 +19,9 @@ import org.json.JSONObject;
 
 /**
  * Automatisches Update: fragt beim Öffnen bei GitHub nach der neuesten Version.
- * Ist eine neuere da, wird die APK im Hintergrund geladen und Android zeigt
- * den Installieren-Dialog (ein Tippen genügt – ganz ohne Tippen erlaubt Android es nicht).
+ * Ist eine neuere da, wird die APK im Hintergrund geladen und installiert.
+ * Ab Android 12 geht das ohne Nachfrage, sobald Robby sich einmal selbst aktualisiert hat
+ * (dann ist Robby der "Installer" seiner selbst). Beim allerersten Mal fragt Android noch einmal.
  */
 public class Updater {
     static final String API = "https://api.github.com/repos/robertpahl1987-creator/robby/releases/latest";
@@ -55,6 +56,13 @@ public class Updater {
                             Uri.parse("package:" + a.getPackageName()))));
                     return;
                 }
+                if (stillMoeglich(a)) {
+                    // still installieren, sobald die App verlassen wird – nicht mitten in der Benutzung
+                    wartet = true;
+                    status.melde("still:1.0." + neueste);
+                    if (manuell) toast(a, "Update 1.0." + neueste + " wird installiert, sobald du Robby verlässt.");
+                    return;
+                }
                 status.melde("lade:1.0." + neueste);
                 toast(a, "Neue Version 1.0." + neueste + " wird geladen …");
                 installieren(a, apkUrl);
@@ -68,10 +76,13 @@ public class Updater {
         }).start();
     }
 
-    private static void installieren(Activity a, String url) throws Exception {
+    static void installieren(android.content.Context a, String url) throws Exception {
         PackageInstaller pi = a.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         p.setAppPackageName(a.getPackageName());
+        // Ohne Nachfrage aktualisieren (Android 12+), Robby wird "Update-Besitzer" seiner selbst (Android 14+)
+        if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        if (Build.VERSION.SDK_INT >= 34) p.setRequestUpdateOwnership(true);
         int id = pi.createSession(p);
         try (PackageInstaller.Session s = pi.openSession(id)) {
             HttpURLConnection c = verbindung(url);
@@ -85,6 +96,47 @@ public class Updater {
             PendingIntent pend = PendingIntent.getBroadcast(a, id, i, flags);
             s.commit(pend.getIntentSender());
         }
+    }
+
+    /** Prüfung im Hintergrund (ohne geöffnete App). Lädt große Updates nur im WLAN. */
+    static volatile boolean wartet = false;
+
+    /** Kann Robby sich ohne Nachfrage aktualisieren? (Android 12+ und Robby hat sich selbst installiert) */
+    static boolean stillMoeglich(android.content.Context c) {
+        if (Build.VERSION.SDK_INT < 31) return false;
+        try {
+            android.content.pm.InstallSourceInfo s = c.getPackageManager().getInstallSourceInfo(c.getPackageName());
+            String inst = s.getInstallingPackageName();
+            if (Build.VERSION.SDK_INT >= 34 && s.getUpdateOwnerPackageName() != null) inst = s.getUpdateOwnerPackageName();
+            return c.getPackageName().equals(inst);
+        } catch (Exception e) { return false; }
+    }
+
+    static void hintergrund(android.content.Context c) { hintergrund(c, true); }
+
+    static void hintergrund(android.content.Context c, boolean nurWlan) {
+        if (laeuft) return;
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            if (cm == null || cm.getActiveNetwork() == null || (nurWlan && cm.isActiveNetworkMetered())) return;   // im Hintergrund nur WLAN
+            if (Build.VERSION.SDK_INT >= 26 && !c.getPackageManager().canRequestPackageInstalls()) return;
+            laeuft = true;
+            int eigene = nummerAus(c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
+            JSONObject rel = new JSONObject(laden(API));
+            int neueste = nummerAus(rel.optString("tag_name", ""));
+            String apkUrl = null;
+            JSONArray assets = rel.optJSONArray("assets");
+            if (assets != null) for (int i = 0; i < assets.length(); i++) {
+                JSONObject o = assets.getJSONObject(i);
+                if (o.optString("name").endsWith(".apk")) { apkUrl = o.getString("browser_download_url"); break; }
+            }
+            if (neueste > eigene && apkUrl != null) {
+                c.getSharedPreferences("update", 0).edit().putInt("ziel", neueste).apply();
+                installieren(c, apkUrl);
+                wartet = false;
+            }
+        } catch (Exception e) { }
+        finally { laeuft = false; }
     }
 
     static int eigeneNummer(Activity a) throws Exception {

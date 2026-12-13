@@ -3,6 +3,9 @@
     <!-- Internet für Gemini, Google-Suche und automatische Updates -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Updates ohne Nachfrage (Android 12+), sobald Robby sich einmal selbst installiert hat -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Erinnerungen -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Offline-Spracherkennung -->
@@ -38,6 +41,12 @@
             </intent-filter>
         </activity>
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <receiver android:name=".UpdatePlaner" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".WetterWarnung" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

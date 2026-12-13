@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private boolean ttsBereit = false;
     private boolean seiteGeladen = false;
     private long letztesUpdateCheck = 0;
+    static boolean sichtbar = false;
     private String offeneAktion = null;
 
     @Override
@@ -99,6 +100,7 @@ public class MainActivity extends Activity {
 
         offeneAktion = getIntent() != null ? getIntent().getStringExtra("aktion") : null;
         Erinnerungen.allePlanen(this);
+        UpdatePlaner.planen(this);
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl("file:///android_asset/index.html");
     }
@@ -560,6 +562,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        sichtbar = true;
         if (seiteGeladen) js("window.appWieder && appWieder()");
         if (seiteGeladen && System.currentTimeMillis() - letztesUpdateCheck > 10 * 60 * 1000) updatePruefen(false);
     }
@@ -571,6 +574,16 @@ public class MainActivity extends Activity {
 
     private void js(String code) {
         runOnUiThread(() -> { if (web != null) web.evaluateJavascript(code, null); });
+    }
+
+    @Override
+    protected void onPause() { super.onPause(); sichtbar = false; }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // Wartendes stilles Update jetzt installieren (App ist nicht mehr im Vordergrund)
+        if (Updater.wartet) { final android.content.Context c = getApplicationContext(); new Thread(() -> Updater.hintergrund(c, false)).start(); }
     }
 
     @Override
