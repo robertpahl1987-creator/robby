@@ -53,6 +53,11 @@ a{color:var(--teal);font-weight:700}
 .sw2 button{border:2px solid var(--ink);background:var(--soft);border-radius:14px;min-height:64px;font-weight:700;font-size:14px;padding:6px}
 .sw2 button[aria-pressed=true]{background:var(--teal);color:#fff}
 .sw2 button:disabled{opacity:.5}
+.qa{display:grid;gap:8px}
+.qa button{border:2px solid var(--ink);background:var(--soft);border-radius:14px;min-height:52px;padding:8px 14px;text-align:left;font-weight:700}
+.qa button.ok{background:#2fbf71;color:#fff}.qa button.no{background:var(--acc);color:#fff}
+.qprog{height:10px;border-radius:99px;background:var(--soft);overflow:hidden}.qprog i{display:block;height:100%;background:var(--teal)}
+.big{font-family:"Fredoka",sans-serif;font-size:22px;line-height:1.25}
 .talking #mouth{animation:talk .22s infinite alternate;transform-origin:center;transform-box:fill-box}
 @keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
 .happy #arm{animation:wave .5s 3 alternate;transform-origin:262px 205px}
@@ -250,6 +255,12 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
     <div class="body"><div class="grid" id="tiles"></div></div>
   </div>
 
+  <!-- Quiz -->
+  <div class="panel" id="quizPanel" hidden>
+    <div class="top"><h2>🎯 Quiz mit Robby</h2><button class="icon" data-close>Zurück</button></div>
+    <div class="body" id="quizBody"></div>
+  </div>
+
   <!-- Kleiderschrank -->
   <div class="panel" id="wardPanel" hidden>
     <div class="top"><h2>👕 Kleiderschrank</h2><button class="icon" data-close>Zurück</button></div>
@@ -345,6 +356,7 @@ const chips=[
  ['📷 Was ist das?','#foto'],
  ['🎨 Bild bearbeiten','#edit'],
  ['☀️ Briefing','#brief'],
+ ['🎯 Quiz','#quiz'],
  ['⏰ Erinnerungen','#rem'],
  ['💡 Tipp des Tages','Gib mir einen überraschenden, nützlichen Tipp des Tages für den Alltag.'],
  ['📰 Was gibt es Neues?','Was sind heute die wichtigsten Nachrichten in Deutschland? Kurz zusammengefasst.'],
@@ -400,7 +412,7 @@ function fillModels(list,img){
 async function gemini(contents,system,search){
   if(!cfg.key)return {error:'Ich brauche zuerst deinen Gemini-Schlüssel. Tippe auf ⚙️.'};
   if(!cfg.model){const r=await loadModels();if(r.error)return r;fillModels(r.list,r.img);if(!cfg.model)return {error:'Kein passendes Gemini-Modell gefunden.'}}
-  const body={systemInstruction:{parts:[{text:system}]},contents,generationConfig:{temperature:.7,maxOutputTokens:1500}};
+  const body={systemInstruction:{parts:[{text:system}]},contents,generationConfig:{temperature:.7,maxOutputTokens:6000}};
   if(search)body.tools=[{google_search:{}}];
   let r=await http('POST',API+cfg.model+':generateContent',JSON.stringify(body));
   let searchFailed=false;
@@ -612,6 +624,50 @@ function greet(){const h=new Date().getHours(),n=cfg.name?', '+cfg.name:'';
   fig.classList.toggle('sleepy',h>=22||h<5);
   say.textContent=h<5?'Psst … noch so spät wach'+n+'? 🌙':h<11?'Guten Morgen'+n+'! ☀️':h<14?'Mahlzeit'+n+'! 🍽':h<18?'Hallo'+n+'! Was kann ich tun?':h<22?'Guten Abend'+n+'! 🌆':'Psst … es ist spät'+n+'. Brauchst du noch was? 🌙'}
 
+/* ===== Quiz ===== */
+let quiz=null;
+const QB=()=>$('#quizBody');
+function quizStart(){openPanel('quizPanel');QB().innerHTML='';
+  const p=document.createElement('p');p.textContent='Wähle ein Thema. Für jede richtige Antwort bekommt Robby 5 XP – und steigt im Level auf!';QB().append(p);
+  const g=document.createElement('div');g.className='grid';
+  [['🧠','Robbys Wissen','Was Robby gelernt hat','wissen'],['🇬🇧','Englisch-Vokabeln','Deutsch ↔ Englisch, Anfänger','englisch'],['🌍','Allgemeinwissen','Bunt gemischt','allgemein'],['🚌','Berlin & Verkehr','Rund um Berlin','berlin']].forEach(([i,ti,s,k])=>{
+    const b=document.createElement('button');b.type='button';b.className='tile';const h=document.createElement('b');h.textContent=i+' '+ti;const sm=document.createElement('small');sm.textContent=s;b.append(h,sm);b.addEventListener('click',()=>quizLoad(k));g.append(b)});
+  QB().append(g);const hs=ls.get('robby-quiz-best',{});if(Object.keys(hs).length){const r=document.createElement('p');r.style.fontSize='14px';r.textContent='Bisher: '+Object.entries(hs).map(([k,v])=>k+' '+v+'/5').join(' · ');QB().append(r)}}
+async function quizLoad(kind){
+  if(!cfg.key){openPanel('welcome');return}
+  QB().innerHTML='<p class="big">🤖 Robby denkt sich Fragen aus …</p>';mood('thinking');
+  const wissen=facts.slice(0,60).map(f=>'- '+f.text).join('\n');
+  const thema=kind==='wissen'&&facts.length>=3?'Stelle Fragen zu diesen Dingen, die du gelernt hast:\n'+wissen:kind==='englisch'?'Englisch-Vokabeln für Anfänger (Alltag, Arbeit, Bus & Verkehr). Mal Deutsch→Englisch, mal Englisch→Deutsch.':kind==='berlin'?'Berlin, Berliner Verkehr, Busse und Bahnen, Sehenswürdigkeiten, Geschichte.':'Allgemeinwissen, bunt gemischt, nicht zu schwer.';
+  const prompt=`Erstelle ein Quiz mit genau 5 Multiple-Choice-Fragen auf Deutsch. Thema: ${thema}
+Antworte NUR mit JSON, ohne Text drumherum, in diesem Format:
+[{"frage":"…","antworten":["richtig","falsch","falsch","falsch"],"richtig":0,"erklaerung":"kurzer Satz"}]
+Jede Frage hat genau 4 Antworten, genau eine ist richtig ("richtig" ist ihr Index). Fakten müssen stimmen.`;
+  const r=await gemini([{role:'user',parts:[{text:prompt}]}],'Du bist Robby, ein Quizmaster-Roboter. Du antwortest exakt im gewünschten JSON-Format.',false);
+  mood('');
+  let qs=null;if(!r.error)try{const s=r.text.slice(r.text.indexOf('['),r.text.lastIndexOf(']')+1);qs=JSON.parse(s).filter(q=>q&&typeof q.frage==='string'&&Array.isArray(q.antworten)&&q.antworten.length>=2&&q.antworten[q.richtig]!=null).slice(0,5)}catch(e){}
+  if(!qs||!qs.length){QB().innerHTML='';const p=document.createElement('p');p.textContent=r.error||'Hmm, das Quiz hat nicht geklappt. Versuch es nochmal.';const b=document.createElement('button');b.className='btn';b.textContent='Zurück zur Auswahl';b.addEventListener('click',quizStart);QB().append(p,b);return}
+  qs=qs.map(q=>{const a=q.antworten.map((x,i)=>({t:String(x),ok:i===q.richtig}));for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return {f:String(q.frage),a,e:String(q.erklaerung||'')}});
+  quiz={kind,qs,i:0,ok:0};quizShow();
+}
+function quizShow(){const q=quiz.qs[quiz.i];QB().innerHTML='';
+  const pr=document.createElement('div');pr.className='qprog';const pi=document.createElement('i');pi.style.width=(quiz.i/quiz.qs.length*100)+'%';pr.append(pi);
+  const n=document.createElement('p');n.textContent='Frage '+(quiz.i+1)+' von '+quiz.qs.length+' · '+quiz.ok+' richtig';
+  const f=document.createElement('p');f.className='big';f.textContent=q.f;
+  const box=document.createElement('div');box.className='qa';
+  q.a.forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x.t;b.addEventListener('click',()=>quizAnswer(b,x,box,q));box.append(b)});
+  QB().append(pr,n,f,box)}
+function quizAnswer(b,x,box,q){if(box.dataset.done)return;box.dataset.done=1;
+  [...box.children].forEach((c,i)=>{if(q.a[i].ok)c.classList.add('ok')});if(!x.ok)b.classList.add('no');else quiz.ok++;
+  face(x.ok?'lachen':'ueberrascht');say.textContent=x.ok?pick(['Richtig! 🎉','Super!','Genau so!']):pick(['Knapp daneben!','Fast!','Nicht schlimm – weiter geht\'s!']);
+  const e=document.createElement('p');e.textContent=(x.ok?'✅ ':'❌ ')+q.e;const nx=document.createElement('button');nx.className='btn dark';nx.textContent=quiz.i+1<quiz.qs.length?'Weiter':'Ergebnis';
+  nx.addEventListener('click',()=>{quiz.i++;if(quiz.i<quiz.qs.length)quizShow();else quizEnd()});QB().append(e,nx);nx.focus()}
+function quizEnd(){const ok=quiz.ok,n=quiz.qs.length,gain=ok*5+(ok===n?10:0);addXp(gain);
+  const best=ls.get('robby-quiz-best',{});const names={wissen:'Wissen',englisch:'Englisch',allgemein:'Allgemein',berlin:'Berlin'};const k=names[quiz.kind];if(!(best[k]>=ok)){best[k]=ok;ls.set('robby-quiz-best',best)}
+  QB().innerHTML='';const h=document.createElement('p');h.className='big';h.textContent=(ok===n?'🏆 Perfekt! ':ok>=n/2?'👏 Gut gemacht! ':'💪 Weiter üben! ')+ok+' von '+n+' richtig';
+  const p=document.createElement('p');p.textContent='+'+gain+' XP für Robby'+(ok===n?' (inkl. 10 Bonus)':'')+'.';
+  const r=document.createElement('div');r.className='row';const a=document.createElement('button');a.className='btn dark';a.textContent='Nochmal';a.addEventListener('click',()=>quizLoad(quiz.kind));const b=document.createElement('button');b.className='btn';b.textContent='Anderes Thema';b.addEventListener('click',quizStart);r.append(a,b);
+  QB().append(h,p,r);face(ok>=n/2?'lachen':'traurig');mood('happy');setTimeout(()=>mood(''),1600)}
+
 /* ===== Mehr-Menü ===== */
 const TILES=[];
 function addTile(icon,title,sub,fn){TILES.push({icon,title,sub,fn});renderTiles()}
@@ -622,6 +678,7 @@ $('#wCol').addEventListener('click',e=>{const b=e.target.closest('button[data-id
 $('#tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)TILES[b.dataset.i].fn()});
 $('#more').addEventListener('click',()=>openPanel('morePanel'));
 addTile('☀️','Briefing','Wetter, Nachrichten, Termine',briefing);
+addTile('🎯','Quiz','Spielen und XP sammeln',quizStart);
 addTile('👕','Kleiderschrank','Outfits und Farben für Robby',()=>{openPanel('wardPanel');renderWardrobe()});
 addTile('⏰','Erinnerungen','Robby meldet sich zur richtigen Zeit',()=>{openPanel('remPanel');renderRems()});
 
@@ -746,7 +803,7 @@ function updateDot(){$('#dot').classList.toggle('off',!cfg.key);$('#voice').setA
 $('#f').addEventListener('submit',e=>{e.preventDefault();ask(q.value)});
 q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask(q.value)}});
 q.addEventListener('input',()=>{q.style.height='auto';q.style.height=Math.min(q.scrollHeight,140)+'px'});
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#brief')briefing();else if(c==='#rem'){openPanel('remPanel');renderRems()}else if(c==='#foto'||c==='#edit'){wantEdit=c==='#edit';$('#cam').click()}else ask(c)});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#brief')briefing();else if(c==='#quiz')quizStart();else if(c==='#rem'){openPanel('remPanel');renderRems()}else if(c==='#foto'||c==='#edit'){wantEdit=c==='#edit';$('#cam').click()}else ask(c)});
 $('#clear').addEventListener('click',()=>{stopSpeak();hist=[];saveHist();render();mood('happy');say.textContent=pick(['Neues Gespräch – was möchtest du wissen?','Ich bin bereit!'])});
 async function copy(t){if(APP&&APP.kopieren)return APP.kopieren(t);try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
 log.addEventListener('click',async e=>{
