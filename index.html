@@ -29,6 +29,10 @@ a{color:var(--teal);font-weight:700}
 .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px 0}
 .stage h1{font-size:clamp(40px,7vw,64px)}
 .stage p{margin:0;font-weight:600;text-align:center;max-width:34ch}
+#robby3d{display:block;width:min(100%,330px);aspect-ratio:320/380;height:auto;cursor:pointer;touch-action:manipulation;
+  background:radial-gradient(circle at 50% 46%,rgba(255,255,255,.55),rgba(255,255,255,.18) 38%,rgba(255,255,255,0) 64%);border-radius:50%;animation:aura 4s ease-in-out infinite}
+@keyframes aura{50%{background-size:108% 108%;background-position:center;filter:drop-shadow(0 0 18px rgba(127,246,239,.35))}}
+.r3d #robby{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none;overflow:hidden}
 #robby{width:min(100%,330px);height:auto;filter:drop-shadow(0 14px 0 #0000001a);cursor:pointer}
 .bubble{background:var(--card);border:2px solid var(--ink);border-radius:20px;padding:10px 16px;font-weight:700;position:relative;max-width:340px;text-align:center}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-11px;width:18px;height:18px;background:var(--card);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:translateX(-50%) rotate(45deg)}
@@ -115,6 +119,7 @@ a{color:var(--teal);font-weight:700}
   .app{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0;padding:8px 8px 10px;gap:8px}
   .stage{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"fig bubble" "fig lvl";align-items:center;gap:6px 10px;padding:0;justify-items:stretch}
   #robby{grid-area:fig;width:104px;align-self:center}
+  #robby3d{grid-area:fig;width:112px;align-self:center}
   .stage .bubble{grid-area:bubble;max-width:none;text-align:left;font-size:14px;padding:7px 12px;border-radius:16px;line-height:1.3}
   .stage .bubble::after{left:-9px;top:50%;bottom:auto;width:14px;height:14px;transform:translateY(-50%) rotate(135deg)}
   .stage h1,.stage p{display:none}
@@ -614,6 +619,8 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
 </section>
 </div>
 
+<script src="vendor/three.min.js"></script>
+<script src="vendor/robby3d.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
