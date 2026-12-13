@@ -92,6 +92,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bruecke(), "AndroidApp");
         setContentView(web);
 
+        Erinnerungen.allePlanen(this);
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl("file:///android_asset/index.html");
     }
@@ -220,6 +221,24 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "Bild gespeichert (Galerie › Robby)", Toast.LENGTH_SHORT).show());
                 return true;
             } catch (Exception e) { return false; }
+        }
+
+        /** Erinnerung planen: zeit in Millisekunden. */
+        @JavascriptInterface
+        public void erinnerung(String id, String zeit, String text) {
+            try {
+                Erinnerungen.planen(MainActivity.this, Long.parseLong(id), Long.parseLong(zeit), text);
+                runOnUiThread(() -> {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 9);
+                });
+            } catch (Exception e) { }
+        }
+
+        @JavascriptInterface
+        public void erinnerungLoeschen(String id) {
+            try { Erinnerungen.loeschen(MainActivity.this, Long.parseLong(id)); } catch (Exception e) { }
         }
 
         @JavascriptInterface

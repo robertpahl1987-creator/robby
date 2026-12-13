@@ -116,6 +116,16 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
 #facts li em{font-style:normal;font-size:13px;font-weight:700;color:var(--teal);display:block}
 #facts li button{border:0;background:none;font-size:18px;min-width:40px;min-height:40px;color:var(--ink)}
 .empty{opacity:.75}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.tile{border:2px solid var(--ink);background:var(--soft);border-radius:18px;padding:14px 12px;text-align:left;min-height:84px;display:grid;gap:2px;align-content:start}
+.tile b{font-family:"Fredoka",sans-serif;font-size:18px}
+.tile small{font-size:13px;opacity:.8}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.list li{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:14px;padding:10px 12px}
+.list li span{flex:1;overflow-wrap:anywhere}
+.list li em{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--teal)}
+.list li.past{opacity:.55}
+.list li button{border:0;background:none;font-size:18px;min-width:40px;min-height:40px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -182,6 +192,7 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
     <h2><span class="dot" id="dot"></span>Robby</h2>
     <button class="icon" id="brain" title="Robbys Gedächtnis">🧠 <span id="cnt">0</span></button>
     <button class="icon" id="voice" aria-pressed="false" title="Antworten automatisch vorlesen">🔈</button>
+    <button class="icon" id="more" title="Mehr">☰</button>
     <button class="icon" id="gear" title="Einstellungen">⚙️</button>
     <button class="icon" id="clear" title="Neuer Chat">Neu</button>
   </div>
@@ -213,6 +224,26 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
         <div id="impBox" hidden class="row"><textarea class="in" id="impTxt" rows="3" placeholder="Kopiertes Wissen hier einfügen"></textarea><button class="btn dark" id="imp">Übernehmen</button></div>
         <p id="impMsg"></p>
       </div>
+    </div>
+  </div>
+
+  <!-- Mehr -->
+  <div class="panel" id="morePanel" hidden>
+    <div class="top"><h2>☰ Mehr von Robby</h2><button class="icon" data-close>Zurück</button></div>
+    <div class="body"><div class="grid" id="tiles"></div></div>
+  </div>
+
+  <!-- Erinnerungen -->
+  <div class="panel" id="remPanel" hidden>
+    <div class="top"><h2>⏰ Erinnerungen</h2><button class="icon" data-close>Zurück</button></div>
+    <div class="body">
+      <p>Sag einfach im Chat: „Erinnere mich morgen um 6 an den Müll.“ Oder trag hier selbst etwas ein:</p>
+      <form id="remForm" class="box">
+        <input class="in" id="remText" placeholder="Woran soll ich dich erinnern?" aria-label="Erinnerungstext">
+        <div class="row"><input class="in" id="remAt" type="datetime-local" style="flex:1" aria-label="Zeitpunkt"><button class="btn dark">Erinnern</button></div>
+      </form>
+      <p id="remHint" style="font-size:14px;opacity:.8"></p>
+      <ul class="list" id="remList"></ul>
     </div>
   </div>
 
@@ -285,6 +316,7 @@ const saveCfg=()=>ls.set('robby-cfg',cfg);
 const chips=[
  ['📷 Was ist das?','#foto'],
  ['🎨 Bild bearbeiten','#edit'],
+ ['⏰ Erinnerungen','#rem'],
  ['💡 Tipp des Tages','Gib mir einen überraschenden, nützlichen Tipp des Tages für den Alltag.'],
  ['📰 Was gibt es Neues?','Was sind heute die wichtigsten Nachrichten in Deutschland? Kurz zusammengefasst.'],
  ['🌦 Wetter Berlin','Wie wird das Wetter heute und morgen in Berlin?'],
@@ -388,7 +420,7 @@ const knownText=()=>facts.slice(0,100).map(f=>'- '+f.text).join('\n');
 let hist=ls.get('robby-chat',[]);
 const saveHist=()=>{const h=hist.slice(-40);let n=0;for(let i=h.length-1;i>=0;i--)if(h[i].img&&++n>8)h[i]=Object.assign({},h[i],{img:undefined});ls.set('robby-chat',h)};
 function mood(m){fig.classList.remove('thinking','talking','happy','searching');if(m)fig.classList.add(m)}
-const clean=t=>t.replace(/^\s*#PRODUKT:.*$/gm,'').split('#MERKE:')[0].replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ').trim();
+const clean=t=>t.replace(/^\s*#(PRODUKT|ERINNERUNG|STIMMUNG):.*$/gm,'').split('#MERKE:')[0].replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#+\s*/gm,'').replace(/^\s*[\*\-]\s+/gm,'• ').trim();
 const produkt=t=>{const m=t.match(/#PRODUKT:\s*([^\n]+)/);return m?m[1].trim().slice(0,80):''};
 const memos=t=>[...t.matchAll(/#MERKE:\s*([^\n]+)/g)].map(m=>m[1].trim());
 function bubble(m){
@@ -413,11 +445,13 @@ function render(){log.innerHTML='';
   if(!hist.length)bubble({role:'model',content:'Hi, ich bin Robby! 🤖\nFrag mich alles – ich suche bei Bedarf im Internet nach aktuellen Infos und zeige dir die Quellen. Schick mir mit 📷 ein Foto, dann sage ich dir, was es ist und wo du es bekommst. Und ich lerne dazu: Was du mir erzählst, wo du mich korrigierst und was ich selbst recherchiere, kommt in mein Gedächtnis 🧠.'});
   hist.forEach(bubble);}
 
+function isoNow(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+' ('+d.toLocaleDateString('de-DE',{weekday:'long'})+')'}
 function systemText(){
   const k=knownText();const now=new Date().toLocaleString('de-DE',{dateStyle:'full',timeStyle:'short'});
   return `Du bist Robby, ein freundlicher, witziger kleiner Roboter-Helfer in einer App. Du sprichst Deutsch und duzt die Person. Heute ist ${now}.
 Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätze oder eine kurze Liste mit "• "). Verwende kein Markdown (keine Sternchen, keine #-Überschriften). Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Für aktuelle Dinge (Nachrichten, Wetter, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
-Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.`+(k?`\n\nDas hast du schon gelernt (nutze es, wenn es passt):\n${k}`:'');
+Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
+Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.`+(k?`\n\nDas hast du schon gelernt (nutze es, wenn es passt):\n${k}`:'');
 }
 
 let busy=false,lastAct=Date.now();
@@ -450,10 +484,51 @@ async function ask(text){
     hist.push(am);saveHist();bubble(am);
     mood('happy');say.textContent=r.searchFailed?'Die Internetsuche war gerade gesperrt – ich habe aus meinem Wissen geantwortet.':pick(['Hoffe, das hilft dir!','Noch eine Frage? Immer her damit!','Gern geschehen! 😊']);
     memos(r.text).slice(0,2).forEach(m=>learn(m,'gespraech'));
+    reminderTags(r.text);
     if(cfg.speak)speak(am.content);
   }
   busy=false;send.disabled=false;lastAct=Date.now();setTimeout(()=>{if(!busy&&!speaking)mood('')},1800);
 }
+
+/* ===== Erinnerungen ===== */
+let rems=ls.get('robby-erinnerungen',[]);
+const saveRems=()=>ls.set('robby-erinnerungen',rems);
+const fmt=ms=>new Date(ms).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' Uhr';
+function addReminder(at,text){
+  text=String(text).trim().slice(0,200);if(!text||!(at>Date.now()-60000))return false;
+  const id=String(Date.now()%1e12+Math.floor(Math.random()*1000));
+  rems.push({id,at,text});rems.sort((a,b)=>a.at-b.at);saveRems();
+  if(APP&&APP.erinnerung)APP.erinnerung(id,String(at),text);
+  else if('Notification' in window&&Notification.permission==='default')try{Notification.requestPermission()}catch(e){}
+  renderRems();say.textContent='⏰ Erinnerung: '+fmt(at);return true;
+}
+function delReminder(id){rems=rems.filter(r=>r.id!==id);saveRems();if(APP&&APP.erinnerungLoeschen)APP.erinnerungLoeschen(id);renderRems()}
+function reminderTags(t){[...t.matchAll(/#ERINNERUNG:\s*(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})\s*\|\s*([^\n]+)/g)].forEach(m=>{
+  const at=new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]).getTime();addReminder(at,m[6])})}
+function renderRems(){
+  const ul=$('#remList');if(!ul)return;ul.innerHTML='';
+  $('#remHint').textContent=APP?'Robby meldet sich als Benachrichtigung – auch wenn die App zu ist.':'Auf der Webseite klappt das nur, solange die Seite offen ist. Für echte Erinnerungen nimm die Android-App.';
+  if(!rems.length){const li=document.createElement('li');li.className='empty';li.textContent='Keine Erinnerungen.';ul.append(li);return}
+  rems.forEach(r=>{const li=document.createElement('li');if(r.at<Date.now())li.className='past';const s=document.createElement('span');const em=document.createElement('em');em.textContent=fmt(r.at);s.append(em,document.createTextNode(r.text));
+    const b=document.createElement('button');b.type='button';b.textContent='✕';b.title='Löschen';b.setAttribute('aria-label','Löschen');b.dataset.id=r.id;li.append(s,b);ul.append(li)});
+}
+function dueCheck(){let ch=false;const now=Date.now();rems.forEach(r=>{if(!r.fired&&r.at<=now){r.fired=true;ch=true;
+    if(!APP){bubble({role:'model',content:'⏰ Erinnerung: '+r.text});try{if('Notification' in window&&Notification.permission==='granted')new Notification('🤖 Robby erinnert dich',{body:r.text,icon:'icon-512.png'})}catch(e){}if(cfg.speak)speak('Erinnerung: '+r.text)}}});
+  const old=rems.length;rems=rems.filter(r=>r.at>now-3*864e5);if(ch||old!==rems.length){saveRems();renderRems()}}
+setInterval(dueCheck,20000);
+$('#remList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)delReminder(b.dataset.id)});
+$('#remForm').addEventListener('submit',e=>{e.preventDefault();const at=new Date($('#remAt').value).getTime();
+  if(!$('#remText').value.trim()||!at){$('#remHint').textContent='Bitte Text und Zeitpunkt eingeben.';return}
+  if(addReminder(at,$('#remText').value)){$('#remText').value='';$('#remAt').value=''}else $('#remHint').textContent='Der Zeitpunkt liegt in der Vergangenheit.'});
+
+/* ===== Mehr-Menü ===== */
+const TILES=[];
+function addTile(icon,title,sub,fn){TILES.push({icon,title,sub,fn});renderTiles()}
+function renderTiles(){const g=$('#tiles');g.innerHTML='';TILES.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.className='tile';b.dataset.i=i;
+  const h=document.createElement('b');h.textContent=x.icon+' '+x.title;const s=document.createElement('small');s.textContent=x.sub;b.append(h,s);g.append(b)})}
+$('#tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)TILES[b.dataset.i].fn()});
+$('#more').addEventListener('click',()=>openPanel('morePanel'));
+addTile('⏰','Erinnerungen','Robby meldet sich zur richtigen Zeit',()=>{openPanel('remPanel');renderRems()});
 
 /* ===== Foto ===== */
 function clearPhoto(){photo=null;wantEdit=false;$('#photo').hidden=true;document.querySelector('.chat').classList.remove('hasPhoto');q.placeholder='Frag Robby …';$('#pImg').removeAttribute('src');$('#file').value=''}
@@ -576,7 +651,7 @@ function updateDot(){$('#dot').classList.toggle('off',!cfg.key);$('#voice').setA
 $('#f').addEventListener('submit',e=>{e.preventDefault();ask(q.value)});
 q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask(q.value)}});
 q.addEventListener('input',()=>{q.style.height='auto';q.style.height=Math.min(q.scrollHeight,140)+'px'});
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#foto'||c==='#edit'){wantEdit=c==='#edit';$('#cam').click()}else ask(c)});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#rem'){openPanel('remPanel');renderRems()}else if(c==='#foto'||c==='#edit'){wantEdit=c==='#edit';$('#cam').click()}else ask(c)});
 $('#clear').addEventListener('click',()=>{stopSpeak();hist=[];saveHist();render();mood('happy');say.textContent=pick(['Neues Gespräch – was möchtest du wissen?','Ich bin bereit!'])});
 async function copy(t){if(APP&&APP.kopieren)return APP.kopieren(t);try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
 log.addEventListener('click',async e=>{
@@ -621,6 +696,7 @@ window.updateStatus=t=>{const [art,v]=String(t).split(':');const map={aktuell:'V
 window.appWieder=()=>{lastAct=Date.now()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
+dueCheck();
 render();renderMem();updateDot();mood('happy');setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
 if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
