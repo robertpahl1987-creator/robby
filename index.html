@@ -74,6 +74,7 @@ a{color:var(--teal);font-weight:700}
 @media(max-width:820px){.chat{height:72vh;box-shadow:4px 4px 0 var(--ink)}}
 .top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:2px solid var(--line)}
 .top h2{font-size:21px;flex:1}
+@media(max-width:480px){.top{gap:5px;padding:8px}.top h2{font-size:18px}.top .icon{min-width:40px;height:42px;padding:0 6px;border-radius:12px}}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--teal);display:inline-block;margin-right:6px}
 .dot.off{background:var(--acc)}
 .icon{min-width:44px;height:44px;border-radius:14px;border:2px solid var(--ink);background:var(--soft);font-weight:700;padding:0 10px;white-space:nowrap}
@@ -102,6 +103,20 @@ a{color:var(--teal);font-weight:700}
 .photo img{width:64px;height:64px;object-fit:cover;border-radius:12px;border:2px solid var(--ink)}
 .photo span{flex:1;font-weight:700;font-size:14px}
 .msg img.pic{display:block;max-width:220px;width:100%;border-radius:12px;margin-bottom:6px}
+.wx{margin-top:10px;border:2px solid var(--ink);border-radius:18px;overflow:hidden;background:linear-gradient(160deg,#4fb3ff,#1e6fd9);color:#fff;white-space:normal}
+.wx.nacht{background:linear-gradient(160deg,#2b3470,#121633)}
+.wx .now{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.wx .now .ic{font-size:44px;line-height:1}
+.wx .now .tp{font-family:"Fredoka",sans-serif;font-size:40px;font-weight:700;line-height:1}
+.wx .now small{display:block;font-size:13px;opacity:.9}
+.wx .hrs{display:flex;gap:4px;overflow-x:auto;padding:6px 10px;background:#00000022}
+.wx .hrs div{flex:none;min-width:46px;text-align:center;font-size:12px;line-height:1.3}
+.wx .hrs b{display:block;font-size:18px}
+.wx .days{display:grid;padding:6px 12px 8px}
+.wx .days div{display:grid;grid-template-columns:40px 28px 1fr auto;gap:6px;align-items:center;font-size:14px;padding:3px 0;border-top:1px solid #ffffff33}
+.wx .days span.r{font-size:12px;opacity:.9}
+.wx .src2{display:block;font-size:11px;padding:0 12px 8px;opacity:.85}
+.wx .src2 a{color:#fff}
 .shop{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;white-space:normal}
 .shop b{width:100%;font-size:13px}
 .shop a{font-size:14px;background:#ffd23f;color:#1b1b2f;border:2px solid #1b1b2f;border-radius:99px;padding:5px 12px;text-decoration:none}
@@ -400,7 +415,7 @@ const chips=[
  ['⏰ Erinnerungen','#rem'],
  ['💡 Tipp des Tages','Gib mir einen überraschenden, nützlichen Tipp des Tages für den Alltag.'],
  ['📰 Was gibt es Neues?','Was sind heute die wichtigsten Nachrichten in Deutschland? Kurz zusammengefasst.'],
- ['🌦 Wetter Berlin','Wie wird das Wetter heute und morgen in Berlin?'],
+ ['🌦 Wetter','Wie wird das Wetter heute und morgen?'],
  ['🏠 Haushalt','Gib mir drei clevere Haushaltstipps, die Zeit sparen.'],
  ['💶 Geld sparen','Wie kann ich im Alltag einfach Geld sparen? Drei konkrete Tipps.'],
  ['📱 Handy','Gib mir einen praktischen Tipp für mein Android-Handy.'],
@@ -519,6 +534,7 @@ function bubble(m){
   const t=document.createElement('span');t.className='txt';t.textContent=m.content;d.append(t);
   if(m.out&&/^data:image\/(jpeg|png|webp);base64,/.test(m.out)){const im=document.createElement('img');im.className='pic';im.style.maxWidth='100%';im.src=m.out;im.alt='Bearbeitetes Bild';d.insertBefore(im,t);
     const a=document.createElement('div');a.className='act';a.innerHTML='<button type="button" data-a="save">💾 Speichern</button><button type="button" data-a="again">✏️ Weiter bearbeiten</button>';a.dataset.out=m.outId||'';d.append(a);d._out=m.out}
+  if(m.wetter&&m.wetter.cur)d.append(wxCard(m.wetter));
   if(m.produkt){const s=document.createElement('div');s.className='shop';const h=document.createElement('b');h.textContent='🛒 Wo bekomme ich „'+m.produkt+'“?';s.append(h);
     const qq=encodeURIComponent(m.produkt);
     [['Google Shopping','https://www.google.com/search?tbm=shop&q='+qq],['idealo','https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q='+qq],['Amazon','https://www.amazon.de/s?k='+qq],['eBay','https://www.ebay.de/sch/i.html?_nkw='+qq],['Kleinanzeigen','https://www.kleinanzeigen.de/s-'+encodeURIComponent(m.produkt.replace(/\s+/g,'-'))+'/k0']]
@@ -538,7 +554,7 @@ function isoNow(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.get
 function systemText(){
   const k=knownText();const now=new Date().toLocaleString('de-DE',{dateStyle:'full',timeStyle:'short'});
   return `Du bist Robby, ein freundlicher, witziger kleiner Roboter-Helfer in einer App. Du sprichst Deutsch und duzt die Person${cfg.name?' (sie heißt '+cfg.name+')':''}. Heute ist ${now}.
-Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätze oder eine kurze Liste mit "• "). Verwende kein Markdown (keine Sternchen, keine #-Überschriften). Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Für aktuelle Dinge (Nachrichten, Wetter, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
+Regeln: Antworte klar, ehrlich und praktisch. Halte dich kurz (meist 3–8 Sätze oder eine kurze Liste mit "• "). Verwende kein Markdown (keine Sternchen, keine #-Überschriften). Wenn es passt, ende mit einer Zeile "Robbys Tipp: …". Wenn du etwas nicht sicher weißt, sag es. Wetterdaten bekommst du automatisch mitgeschickt, wenn nach dem Wetter gefragt wird – nutze sie dann. Für aktuelle Dinge (Nachrichten, Preise, Öffnungszeiten, neue Produkte) nutze die Google-Suche, wenn sie verfügbar ist. Bei Gesundheit, Recht oder Geld gib allgemeine Infos und rate bei Bedarf zu Fachleuten.
 Du lernst ständig dazu: Wenn du in diesem Gespräch etwas Neues erfährst, das sich lohnt zu merken (z. B. Vorlieben oder Lebensumstände der Person, eine Korrektur oder ein wichtiger Kernfakt deiner Antwort), schreibe GANZ AM ENDE höchstens 2 Zeilen, die jeweils mit "#MERKE:" beginnen, gefolgt von einem kurzen, eigenständigen Satz (bei zeitabhängigen Fakten mit Datum). Merke nichts doppelt und niemals Passwörter, Kontonummern oder Ausweisnummern.
 Erinnerungen: Bittet dich die Person, sie an etwas zu erinnern, bestätige kurz und schreibe am Ende eine Zeile "#ERINNERUNG: JJJJ-MM-TT HH:MM | kurzer Erinnerungstext" (Ortszeit; jetzt ist ${isoNow()}). Ohne Uhrzeit nimm 09:00. Mehrere Erinnerungen = mehrere Zeilen.
 Schreibe als allerletzte Zeile "#STIMMUNG: froh" oder lachen, traurig, ueberrascht, nachdenklich – passend zu deiner Antwort.`+(k?`\n\nDas hast du schon gelernt (nutze es, wenn es passt):\n${k}`:'');
@@ -565,12 +581,16 @@ async function ask(text){
   mood(cfg.search?'searching':'thinking');say.textContent=pick(['Hmm, lass mich überlegen …','Moment, ich schau mal nach …','Gute Frage! Einen Augenblick …']);
   const contents=hist.slice(-14).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}));
   while(contents.length&&contents[0].role!=='user')contents.shift();
+  let wx=null;
+  if(!ph&&isWeatherQ(text)){say.textContent='🌦 Ich schaue aufs Wetter …';const pl=wxPlace(text);wx=(pl&&await wetter(pl))||await wetter(cfg.ort);
+    if(wx)contents[contents.length-1].parts.push({text:wxText(wx)+'\nBeantworte die Wetterfrage anhand dieser Daten (nicht raten, nicht suchen), kurz und mit praktischem Tipp (z. B. Jacke, Schirm, Glätte).'})}
   if(ph){const last=contents[contents.length-1];last.parts=[{inlineData:{mimeType:'image/jpeg',data:ph.b64}},{text:PHOTO_TASK+'\n\nFrage der Person: '+text}]}
-  const r=await gemini(contents,systemText(),cfg.search);
+  const r=await gemini(contents,systemText(),cfg.search&&!wx);
   wait.remove();
-  if(r.error){bubble({role:'model',content:r.error});hist.pop();saveHist();mood('');say.textContent='Ups!';}
+  if(r.error&&wx){const am={role:'model',content:'Hier ist das Wetter für '+wx.ort+'. (Gemini war gerade nicht erreichbar, deshalb nur die Daten.)',q:text,wetter:wx};hist.push(am);saveHist();bubble(am);mood('');}
+  else if(r.error){bubble({role:'model',content:r.error});hist.pop();saveHist();mood('');say.textContent='Ups!';}
   else{
-    const am={role:'model',content:clean(r.text)||'…',q:text,sources:r.sources,sugg:r.sugg,produkt:produkt(r.text)};
+    const am={role:'model',content:clean(r.text)||'…',q:text,sources:wx?[]:r.sources,sugg:wx?'':r.sugg,produkt:produkt(r.text)};if(wx)am.wetter=wx;
     hist.push(am);saveHist();bubble(am);
     mood('happy');say.textContent=r.searchFailed?'Die Internetsuche war gerade gesperrt – ich habe aus meinem Wissen geantwortet.':pick(['Hoffe, das hilft dir!','Noch eine Frage? Immer her damit!','Gern geschehen! 😊']);
     memos(r.text).slice(0,2).forEach(m=>learn(m,'gespraech'));
@@ -627,9 +647,10 @@ Begrüßung: "${gruss}${cfg.name?', '+cfg.name:''}!" plus ein netter Satz.
 ⏰ Termine/Erinnerungen heute: ${tr?'\n'+tr:'keine'}.
 💡 Ein Tipp des Tages.
 Zum Schluss ein motivierender Satz.`;
-  const r=await gemini([{role:'user',parts:[{text:prompt}]}],systemText(),true);wait.remove();
+  const wx=await wetter(cfg.ort);
+  const r=await gemini([{role:'user',parts:[{text:prompt+(wx?'\n\nNutze für das Wetter genau diese Daten:\n'+wxText(wx):'')}]}],systemText(),true);wait.remove();
   if(r.error){bubble({role:'model',content:r.error});hist.pop();mood('');say.textContent='Ups!'}
-  else{const am={role:'model',content:clean(r.text),q:'Briefing',sources:r.sources,sugg:r.sugg};hist.push(am);bubble(am);mood('happy');say.textContent='Dein Briefing ist da! ☀️';if(cfg.speak)speak(am.content)}
+  else{const am={role:'model',content:clean(r.text),q:'Briefing',sources:r.sources,sugg:r.sugg};if(wx)am.wetter=wx;hist.push(am);bubble(am);mood('happy');say.textContent='Dein Briefing ist da! ☀️';if(cfg.speak)speak(am.content)}
   saveHist();busy=false;send.disabled=false;lastAct=Date.now();setTimeout(()=>{if(!busy&&!speaking)mood('')},1800);
 }
 function offerBriefing(){
@@ -836,6 +857,55 @@ addTile('📔','Tagebuch','Was Robby heute erlebt hat',()=>{openPanel('diaryPane
 addTile('🎯','Quiz','Spielen und XP sammeln',quizStart);
 addTile('👕','Kleiderschrank','Outfits und Farben für Robby',()=>{openPanel('wardPanel');renderWardrobe()});
 addTile('⏰','Erinnerungen','Robby meldet sich zur richtigen Zeit',()=>{openPanel('remPanel');renderRems()});
+
+/* ===== Wetter (Open-Meteo, ohne Schlüssel) ===== */
+const WMO={0:['☀️','klar'],1:['🌤','überwiegend klar'],2:['⛅','teils bewölkt'],3:['☁️','bedeckt'],45:['🌫','Nebel'],48:['🌫','Reifnebel'],51:['🌦','leichter Niesel'],53:['🌦','Niesel'],55:['🌧','starker Niesel'],56:['🌧','gefrierender Niesel'],57:['🌧','gefrierender Niesel'],61:['🌦','leichter Regen'],63:['🌧','Regen'],65:['🌧','starker Regen'],66:['🧊','gefrierender Regen'],67:['🧊','gefrierender Regen'],71:['🌨','leichter Schnee'],73:['🌨','Schnee'],75:['❄️','starker Schnee'],77:['🌨','Schneegriesel'],80:['🌦','Regenschauer'],81:['🌧','Regenschauer'],82:['⛈','heftige Schauer'],85:['🌨','Schneeschauer'],86:['❄️','starke Schneeschauer'],95:['⛈','Gewitter'],96:['⛈','Gewitter mit Hagel'],99:['⛈','Gewitter mit Hagel']};
+const wmo=c=>WMO[c]||['🌡','unbekannt'];
+function getJSON(url){
+  if(APP&&APP.holen)return new Promise(res=>{const id='w'+(++rid);pending[id]=r=>{try{res(r.status===200?JSON.parse(r.text):null)}catch(e){res(null)}};APP.holen(id,url)});
+  return fetch(url).then(r=>r.ok?r.json():null).catch(()=>null);
+}
+const WXRE=/\b(wetter|regen\w*|regnet|schnee\w*|schneit|temperatur\w*|grad|sonnig|sonne|gewitter|sturm|wind\w*|kalt|kälte|warm|hitze|frost|glatt|glätte|regenschirm|schirm|jacke|niesel\w*|bewölkt|vorhersage|wettervorhersage|unwetter|nebel|glatteis)\b/i;
+const isWeatherQ=t=>WXRE.test(t);
+function wxPlace(t){const m=t.match(/\b(?:in|für|bei|nach|um)\s+([A-ZÄÖÜ][\wäöüß\-]+(?:[\s\-](?:am|an|im|bei|ob|[A-ZÄÖÜ][\wäöüß\-]+))?(?:\s+[A-ZÄÖÜ][\wäöüß\-]+)?)/);
+  const skip=/^(Ordnung|Zukunft|Moment|Ruhe|Berlin)$/;return m&&!skip.test(m[1])?m[1]:''}
+async function wetter(ort){
+  ort=String(ort||cfg.ort||'Berlin').trim();
+  const g=await getJSON('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(ort)+'&count=1&language=de&format=json');
+  const p=g&&g.results&&g.results[0];if(!p)return null;
+  const f=await getJSON('https://api.open-meteo.com/v1/forecast?latitude='+p.latitude+'&longitude='+p.longitude+'&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,relative_humidity_2m,precipitation,is_day&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,sunrise,sunset,uv_index_max&timezone=auto&forecast_days=7');
+  if(!f||!f.current||!f.daily)return null;
+  const N=x=>Math.round(Number(x)*10)/10;
+  const now=new Date(f.current.time),hi=f.hourly.time.findIndex(x=>new Date(x)>=now);
+  const hours=[];for(let i=Math.max(0,hi);i<Math.min(f.hourly.time.length,hi+24);i+=2)hours.push({h:new Date(f.hourly.time[i]).getHours(),t:N(f.hourly.temperature_2m[i]),p:N(f.hourly.precipitation_probability[i]),c:Number(f.hourly.weather_code[i])});
+  return {ort:String(p.name)+(p.admin1&&p.admin1!==p.name?', '+p.admin1:''),stand:Date.now(),
+    cur:{t:N(f.current.temperature_2m),g:N(f.current.apparent_temperature),c:Number(f.current.weather_code),w:N(f.current.wind_speed_10m),b:N(f.current.wind_gusts_10m),h:N(f.current.relative_humidity_2m),day:Number(f.current.is_day)},
+    hours,days:f.daily.time.map((d,i)=>({d,c:Number(f.daily.weather_code[i]),max:N(f.daily.temperature_2m_max[i]),min:N(f.daily.temperature_2m_min[i]),p:N(f.daily.precipitation_probability_max[i]),s:N(f.daily.precipitation_sum[i]),w:N(f.daily.wind_speed_10m_max[i]),uv:N(f.daily.uv_index_max[i]),auf:String(f.daily.sunrise[i]).slice(11,16),unter:String(f.daily.sunset[i]).slice(11,16)}))};
+}
+function wxText(w){const wd=d=>new Date(d).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'numeric'});
+  return `Aktuelle Wetterdaten für ${w.ort} (Quelle: Open-Meteo, abgerufen ${new Date(w.stand).toLocaleString('de-DE')}):
+Jetzt: ${w.cur.t} °C (gefühlt ${w.cur.g} °C), ${wmo(w.cur.c)[1]}, Wind ${w.cur.w} km/h (Böen ${w.cur.b} km/h), Luftfeuchte ${w.cur.h} %.
+Nächste Stunden: ${w.hours.slice(0,8).map(h=>h.h+' Uhr '+h.t+'°C '+wmo(h.c)[1]+' '+h.p+'% Regen').join('; ')}.
+Tage: ${w.days.map(d=>wd(d.d)+': '+wmo(d.c)[1]+', '+d.min+' bis '+d.max+' °C, Regenrisiko '+d.p+' %, '+d.s+' mm, Wind bis '+d.w+' km/h, UV '+d.uv+', Sonne '+d.auf+'–'+d.unter).join('; ')}.`}
+function wxCard(w){
+  const n=x=>Number.isFinite(Number(x))?Number(x):0;
+  const box=document.createElement('div');box.className='wx'+(n(w.cur.day)?'':' nacht');
+  const now=document.createElement('div');now.className='now';
+  const ic=document.createElement('span');ic.className='ic';ic.textContent=n(w.cur.day)||n(w.cur.c)>3?wmo(n(w.cur.c))[0]:'🌙';
+  const tp=document.createElement('span');tp.className='tp';tp.textContent=Math.round(n(w.cur.t))+'°';
+  const tx=document.createElement('div');const b=document.createElement('b');b.textContent=String(w.ort).slice(0,60);
+  const s1=document.createElement('small');s1.textContent=wmo(n(w.cur.c))[1]+' · gefühlt '+Math.round(n(w.cur.g))+'°';
+  const s2=document.createElement('small');s2.textContent='💨 '+Math.round(n(w.cur.w))+' km/h · 💧 '+Math.round(n(w.cur.h))+' %';
+  tx.append(b,s1,s2);now.append(ic,tp,tx);box.append(now);
+  const hrs=document.createElement('div');hrs.className='hrs';
+  (w.hours||[]).slice(0,12).forEach(h=>{const d=document.createElement('div');d.textContent=n(h.h)+' Uhr';const e=document.createElement('b');e.textContent=wmo(n(h.c))[0];d.append(e,document.createTextNode(Math.round(n(h.t))+'°'+(n(h.p)>=20?' · '+Math.round(n(h.p))+'%':'')));hrs.append(d)});box.append(hrs);
+  const days=document.createElement('div');days.className='days';
+  (w.days||[]).slice(0,7).forEach((x,i)=>{const r=document.createElement('div');const a=document.createElement('span');a.textContent=i===0?'Heute':new Date(x.d).toLocaleDateString('de-DE',{weekday:'short'});
+    const c=document.createElement('span');c.textContent=wmo(n(x.c))[0];const tt=document.createElement('span');tt.textContent=Math.round(n(x.max))+'° / '+Math.round(n(x.min))+'°';
+    const rr=document.createElement('span');rr.className='r';rr.textContent='💧'+Math.round(n(x.p))+'%';r.append(a,c,tt,rr);days.append(r)});box.append(days);
+  const src=document.createElement('span');src.className='src2';src.append('Wetterdaten: ');const l=document.createElement('a');l.href='https://open-meteo.com/';l.target='_blank';l.rel='noopener';l.textContent='Open-Meteo.com';src.append(l,' · Stand '+new Date(n(w.stand)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr');box.append(src);
+  return box;
+}
 
 /* ===== Foto ===== */
 function clearPhoto(){photo=null;wantEdit=false;$('#photo').hidden=true;document.querySelector('.chat').classList.remove('hasPhoto');q.placeholder='Frag Robby …';$('#pImg').removeAttribute('src');$('#file').value=''}

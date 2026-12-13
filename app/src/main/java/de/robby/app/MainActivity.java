@@ -244,6 +244,30 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Einfacher Abruf (GET) für Wetterdaten von Open-Meteo. Antwort über httpAntwort(id, status, text). */
+        @JavascriptInterface
+        public void holen(String id, String url) {
+            new Thread(() -> {
+                int status = 0; String text = "";
+                boolean erlaubt = url != null && (url.startsWith("https://api.open-meteo.com/") || url.startsWith("https://geocoding-api.open-meteo.com/"));
+                if (!erlaubt) { antworten(id, 0, ""); return; }
+                HttpURLConnection c = null;
+                try {
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(10000); c.setReadTimeout(20000);
+                    status = c.getResponseCode();
+                    InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                    if (in != null) try (BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"))) {
+                        StringBuilder sb = new StringBuilder(); String z;
+                        while ((z = r.readLine()) != null) sb.append(z).append('\n');
+                        text = sb.toString();
+                    }
+                } catch (Exception e) { status = 0; }
+                finally { if (c != null) c.disconnect(); }
+                antworten(id, status, text);
+            }).start();
+        }
+
         @JavascriptInterface
         public String sprechen(String text, String lang, float tempo, String id) {
             if (!ttsBereit) return "nicht_bereit";
