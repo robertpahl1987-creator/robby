@@ -338,6 +338,18 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void wetterWarnung(boolean an, String lat, String lon, String ort) {
+            try {
+                WetterWarnung.einstellen(MainActivity.this, an, Double.parseDouble(lat), Double.parseDouble(lon), ort);
+                if (an) runOnUiThread(() -> {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 10);
+                });
+            } catch (Exception e) { }
+        }
+
+        @JavascriptInterface
         public void erinnerungLoeschen(String id) {
             try { Erinnerungen.loeschen(MainActivity.this, Long.parseLong(id)); } catch (Exception e) { }
         }

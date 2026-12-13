@@ -117,6 +117,7 @@ a{color:var(--teal);font-weight:700}
 .wx .days span.r{font-size:12px;opacity:.9}
 .wx .src2{display:block;font-size:11px;padding:0 12px 8px;opacity:.85}
 .wx .src2 a{color:#fff}
+.warnbar{margin:0 0 4px;background:#ffb703;color:#1b1b2f;border:2px solid #1b1b2f;border-radius:16px;padding:10px 14px;font-weight:700;white-space:pre-wrap;align-self:stretch}
 .fp{margin-top:10px;border:2px solid var(--ink);border-radius:18px;overflow:hidden;background:#fff;color:#1b1b2f;white-space:normal}
 .fp h4{margin:0;padding:10px 12px;background:#f0d722;font-family:"Fredoka",sans-serif;font-size:16px}
 .fp .dep{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:7px 12px;border-top:1px solid #0001;font-size:14px}
@@ -378,6 +379,7 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
         <h3>Robbys Verhalten</h3>
         <label class="sw"><input type="checkbox" id="optSearch"> <span>Im Internet suchen (Google-Suche)<small>Für aktuelle Infos mit Quellen. Kann Gratis-Limits schneller verbrauchen.</small></span></label>
         <label class="sw"><input type="checkbox" id="optSelf"> <span>Selbstständig dazulernen<small>Während die App offen ist und du nichts tust, recherchiert Robby alle paar Minuten (höchstens 8-mal pro Sitzung).</small></span></label>
+        <label class="sw"><input type="checkbox" id="optWarn"> <span>⚠️ Wetter-Warnungen<small>Robby prüft alle 3 Stunden das Wetter an deinem Ort und warnt vor Glätte, Sturm, Gewitter, Schnee, Starkregen und Hitze.</small></span></label>
         <label class="sw"><input type="checkbox" id="optSpeak"> <span>Antworten automatisch vorlesen</span></label>
       </div>
       <div class="box" id="updBox" hidden>
@@ -415,7 +417,7 @@ const log=$('#log'),q=$('#q'),send=$('#send'),fig=$('#robby'),say=$('#say');
 const APP=window.AndroidApp||null;
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const cfg=Object.assign({key:'',model:'',imgModel:'',name:'',ort:'Berlin',search:true,self:true,speak:false},ls.get('robby-cfg',{}));
+const cfg=Object.assign({key:'',model:'',imgModel:'',name:'',ort:'Berlin',warn:true,search:true,self:true,speak:false},ls.get('robby-cfg',{}));
 const saveCfg=()=>ls.set('robby-cfg',cfg);
 
 const chips=[
@@ -925,6 +927,32 @@ function wxCard(w){
   return box;
 }
 
+/* ===== Wetter-Warnungen ===== */
+async function warnings(lat,lon){
+  const f=await getJSON('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&hourly=temperature_2m,precipitation,weather_code,wind_gusts_10m,snowfall&forecast_hours=24&timezone=auto');
+  if(!f||!f.hourly)return [];const h=f.hourly,out=[],n=Math.min(18,h.time.length),uhr=i=>String(h.time[i]).slice(11,16);
+  const find=(fn,mk)=>{for(let i=0;i<n;i++)if(fn(i)){out.push(mk(i));return}};
+  find(i=>(h.temperature_2m[i]<=1&&h.precipitation[i]>=.1)||[56,57,66,67].includes(h.weather_code[i]),i=>'🧊 Glättegefahr ab '+uhr(i)+' Uhr ('+Math.round(h.temperature_2m[i])+' °C mit Niederschlag) – vorsichtig fahren!');
+  find(i=>h.wind_gusts_10m[i]>=65,i=>'🌬 Sturmböen bis '+Math.round(h.wind_gusts_10m[i])+' km/h ab '+uhr(i)+' Uhr.');
+  find(i=>h.weather_code[i]>=95,i=>'⛈ Gewitter ab '+uhr(i)+' Uhr möglich.');
+  find(i=>h.precipitation[i]>=8,i=>'🌧 Starkregen ab '+uhr(i)+' Uhr.');
+  find(i=>h.temperature_2m[i]>=32,i=>'🥵 Hitze bis '+Math.round(h.temperature_2m[i])+' °C – viel trinken!');
+  const s=h.snowfall.slice(0,n).reduce((a,b)=>a+(Number(b)||0),0);if(s>=3)out.push('❄️ Viel Schnee: etwa '+Math.round(s)+' cm in den nächsten Stunden.');
+  return out;
+}
+let warnGeo=null;
+async function warnSetup(){
+  const g=await getJSON('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(cfg.ort||'Berlin')+'&count=1&language=de&format=json');
+  const p=g&&g.results&&g.results[0];if(!p)return;warnGeo={lat:p.latitude,lon:p.longitude,ort:String(p.name)};
+  if(APP&&APP.wetterWarnung)APP.wetterWarnung(!!cfg.warn,String(p.latitude),String(p.longitude),String(p.name));
+  if(cfg.warn)warnShow();
+}
+async function warnShow(){if(!warnGeo)return;const w=await warnings(warnGeo.lat,warnGeo.lon);document.querySelectorAll('.warnbar').forEach(x=>x.remove());
+  if(!w.length)return;const d=document.createElement('div');d.className='warnbar';d.textContent='⚠️ Wetter-Warnung für '+warnGeo.ort+':\n'+w.join('\n');log.prepend(d);
+  face('ueberrascht');say.textContent='⚠️ Achtung, Wetter-Warnung!';
+  const key='robby-warn-'+today();if(!APP&&!ls.get(key,false)){ls.set(key,true);try{if('Notification' in window&&Notification.permission==='granted')new Notification('⚠️ Robby: Wetter-Warnung',{body:w.join('\n'),icon:'icon-512.png'})}catch(e){}}}
+setInterval(()=>{if(cfg.warn&&document.visibilityState==='visible')warnShow()},3*3600e3);
+
 /* ===== Fahrplan (BVG/VBB live, ohne Schlüssel) ===== */
 const TRHOSTS=['https://v6.bvg.transport.rest/','https://v6.vbb.transport.rest/'];
 async function trGet(path){for(const h of TRHOSTS){const r=await getJSON(h+path);if(r)return r}return null}
@@ -1069,7 +1097,7 @@ function closePanels(){let any=false;document.querySelectorAll('.panel').forEach
 window.zurueck=()=>closePanels();
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closePanels));
 function fillSettings(){
-  $('#key').value=cfg.key;$('#optName').value=cfg.name;$('#optOrt').value=cfg.ort;$('#optHalt').value=cfg.halt||'';$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
+  $('#optWarn').checked=cfg.warn;$('#key').value=cfg.key;$('#optName').value=cfg.name;$('#optOrt').value=cfg.ort;$('#optHalt').value=cfg.halt||'';$('#optSearch').checked=cfg.search;$('#optSelf').checked=cfg.self;$('#optSpeak').checked=cfg.speak;
   const ml=ls.get('robby-models',{});const mt=Array.isArray(ml)?ml:(ml.text||[]);if(mt.length&&$('#model').options.length<2)fillModels(mt,ml.img||[]);
   if(APP&&APP.version){$('#updBox').hidden=false;$('#updTxt').textContent='Version '+APP.version()}
 }
@@ -1090,7 +1118,7 @@ q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefau
 q.addEventListener('input',()=>{q.style.height='auto';q.style.height=Math.min(q.scrollHeight,140)+'px'});
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chips[b.dataset.i][1];if(c==='#abfahrt'){if(cfg.halt)ask('Nächste Abfahrten ab '+cfg.halt);else{q.value='Nächste Abfahrten ab ';q.focus();say.textContent='Von welcher Haltestelle? Tipp: In ⚙️ kannst du deine Stamm-Haltestelle speichern.'}}
   else if(c==='#brief')briefing();else if(c==='#quiz')quizStart();else if(c==='#rem'){openPanel('remPanel');renderRems()}else if(c==='#foto'||c==='#edit'){wantEdit=c==='#edit';$('#cam').click()}else ask(c)});
-$('#clear').addEventListener('click',()=>{stopSpeak();hist=[];saveHist();render();mood('happy');say.textContent=pick(['Neues Gespräch – was möchtest du wissen?','Ich bin bereit!'])});
+$('#clear').addEventListener('click',()=>{stopSpeak();hist=[];saveHist();render();if(cfg.warn)warnShow();mood('happy');say.textContent=pick(['Neues Gespräch – was möchtest du wissen?','Ich bin bereit!'])});
 async function copy(t){if(APP&&APP.kopieren)return APP.kopieren(t);try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
 log.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;const msg=b.closest('.msg');const txt=msg.querySelector('.txt').textContent;lastAct=Date.now();
@@ -1126,8 +1154,9 @@ $('#keyDel').addEventListener('click',()=>{cfg.key='';cfg.model='';saveCfg();$('
 $('#model').addEventListener('change',e=>{cfg.model=e.target.value;saveCfg()});
 $('#imgModel').addEventListener('change',e=>{cfg.imgModel=e.target.value;saveCfg()});
 $('#optName').addEventListener('change',e=>{cfg.name=e.target.value.trim().slice(0,40);saveCfg();touchState('profil')});
-$('#optOrt').addEventListener('change',e=>{cfg.ort=e.target.value.trim().slice(0,60)||'Berlin';saveCfg();touchState('profil')});
+$('#optOrt').addEventListener('change',e=>{cfg.ort=e.target.value.trim().slice(0,60)||'Berlin';saveCfg();touchState('profil');warnSetup()});
 $('#optHalt').addEventListener('change',e=>{cfg.halt=e.target.value.trim().slice(0,60);saveCfg();touchState('profil')});
+$('#optWarn').addEventListener('change',e=>{cfg.warn=e.target.checked;saveCfg();warnSetup()});
 $('#optSearch').addEventListener('change',e=>{cfg.search=e.target.checked;saveCfg()});
 $('#optSelf').addEventListener('change',e=>{cfg.self=e.target.checked;saveCfg()});
 $('#optSpeak').addEventListener('change',e=>{cfg.speak=e.target.checked;saveCfg();updateDot()});
@@ -1138,7 +1167,7 @@ window.appWieder=()=>{lastAct=Date.now();if(sync.code)syncNow()};
 
 if(APP&&APP.oeffnen)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://"]');if(a){e.preventDefault();APP.oeffnen(a.href)}});
 dueCheck();
-render();offerBriefing();diaryAuto();renderSync();if(sync.code)setTimeout(syncNow,1500);renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
+render();offerBriefing();diaryAuto();setTimeout(warnSetup,800);renderSync();if(sync.code)setTimeout(syncNow,1500);renderMem();applyLook();updateDot();mood('happy');greet();setTimeout(()=>mood(''),1600);
 if(!cfg.key)openPanel('welcome');
 if(APP&&APP.version){$('#wUpd').hidden=false;$('#wVer').textContent='Version '+APP.version();$('#wUpdBtn').addEventListener('click',()=>{$('#wVer').textContent='Suche nach Update …';APP.updateSuchen()})}
 }
