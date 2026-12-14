@@ -582,7 +582,7 @@ ol.steps{margin:0;padding-left:22px;display:grid;gap:6px}
       </div>
       <div class="box">
         <h3>Robbys Verhalten</h3>
-        <label class="sw"><input type="checkbox" id="optSearch"> <span>Im Internet suchen (Google-Suche)<small>Für aktuelle Infos mit Quellen. Kann Gratis-Limits schneller verbrauchen.</small></span></label>
+        <label class="sw"><input type="checkbox" id="optSearch"> <span>Im Internet suchen, wenn nötig (Google-Suche)<small>Robby sucht nur bei aktuellen Fragen (Nachrichten, Preise, Öffnungszeiten …) – das hält ihn schnell.</small></span></label>
         <label class="sw"><input type="checkbox" id="optSelf"> <span>Selbstständig dazulernen<small>Während die App offen ist und du nichts tust, recherchiert Robby alle paar Minuten (höchstens 8-mal pro Sitzung).</small></span></label>
         <label class="sw"><input type="checkbox" id="optWarn"> <span>⚠️ Wetter-Warnungen<small>Robby prüft alle 3 Stunden das Wetter an deinem Ort und warnt vor Glätte, Sturm, Gewitter, Schnee, Starkregen und Hitze.</small></span></label>
         <label class="sw" id="micRow" hidden><input type="checkbox" id="optMicOff"> <span>🎤 Spracherkennung immer offline<small>Ohne Internet hört Robby automatisch offline zu. Mit diesem Schalter immer – auch mit Internet (datensparsam, etwas ungenauer).</small></span></label>
@@ -712,22 +712,47 @@ function fillModels(list,img){
 }
 const KIDRULES=`\n\nWICHTIG – KINDER-MODUS: Du sprichst mit einem Kind${ME().name?' namens '+ME().name:''}. Sprich einfach, fröhlich, geduldig und ermutigend, mit kurzen Sätzen. Nur kindgerechte Inhalte: keine Gewalt-Details, keine Erwachsenen-Themen, keine Shopping-Links, keine Geld- oder Kaufempfehlungen. Bei ernsten, gefährlichen oder traurigen Themen antworte behutsam und sag, dass das Kind mit Mama, Papa oder einem Erwachsenen sprechen soll. Frag nie nach Adresse, Schule oder persönlichen Daten und rate, so etwas niemandem im Internet zu verraten. Hilf bei Hausaufgaben, indem du erklärst – nicht nur die Lösung verrätst. Keine #AUSGABE- und #PRODUKT-Zeilen.`;
 const KIDSAFE=['HARM_CATEGORY_HARASSMENT','HARM_CATEGORY_HATE_SPEECH','HARM_CATEGORY_SEXUALLY_EXPLICIT','HARM_CATEGORY_DANGEROUS_CONTENT'].map(c=>({category:c,threshold:'BLOCK_LOW_AND_ABOVE'}));
-async function gemini(contents,system,search){
+const streams={};
+window.streamTeil=(id,d)=>{const s=streams[id];if(s)s.on(d)};
+window.streamEnde=(id,status,text)=>{const s=streams[id];delete streams[id];if(s)s.res({status,text})};
+function httpStream(url,body,on){
+  if(APP&&APP.httpStream)return new Promise(res=>{const id='t'+(++rid);streams[id]={on,res};APP.httpStream(id,url,cfg.key,body)});
+  return fetch(url,{method:'POST',headers:{'x-goog-api-key':cfg.key,'Content-Type':'application/json'},body}).then(async r=>{
+    if(!r.ok)return {status:r.status,text:await r.text()};
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(l.startsWith('data:'))on(l.slice(5).trim())}}
+    const l=buf.trim();if(l.startsWith('data:'))on(l.slice(5).trim());
+    return {status:200,text:''}}).catch(()=>({status:0,text:''}))}
+// Nachdenken abkürzen: schnelle Antworten im Chat, etwas mehr Denken nur fürs Programmieren
+function thinkCfg(model,heavy){const m=String(model);if(ls.get('robby-think-off-'+m,false))return null;
+  if(/gemini-2\./.test(m))return /flash/.test(m)?{thinkingBudget:heavy?1024:0}:{thinkingBudget:heavy?2048:128};
+  if(/gemini-\d/.test(m))return {thinkingLevel:/pro/.test(m)?'low':(heavy?'low':'minimal')};
+  return null}
+const NEEDWEB=/\b(heute|gestern|morgen|aktuell\w*|neueste[nrs]?|neuigkeit\w*|news|nachrichten|preis\w*|kostet|kosten|öffnungszeit\w*|geöffnet|offen|wann (ist|kommt|startet|beginnt|spielt|läuft)|wer (ist|hat|gewann|gewinnt|spielt)|ergebnis\w*|spielstand|tabelle|bundesliga|wahl\w*|20[2-3]\d|kurs\w*|aktie\w*|bitcoin|benzin\w*|diesel|angebot\w*|erscheint|release|stau|streik|störung\w*|baustelle|veranstaltung\w*|konzert\w*|kino|programm heute|in der nähe|adresse|telefonnummer|website|webseite von|link)\b/i;
+async function gemini(contents,system,search,onText){
   if(!cfg.key)return {error:'Ich brauche zuerst deinen Gemini-Schlüssel. Tippe auf ⚙️.'};
   if(!cfg.model){const r=await loadModels();if(r.error)return r;fillModels(r.list,r.img);if(!cfg.model)return {error:'Kein passendes Gemini-Modell gefunden.'}}
   if(KIND)system+=KIDRULES;
-  const body={systemInstruction:{parts:[{text:system}]},contents,generationConfig:{temperature:.7,maxOutputTokens:/```|programm|code|skript|script|html|python|javascript|webseite|spiel|app\b/i.test(JSON.stringify(contents).slice(-3000))?32000:6000}};
+  const heavy=/```|programm|code|skript|script|html|python|javascript|webseite|app\b/i.test(JSON.stringify(contents).slice(-3000));
+  const body={systemInstruction:{parts:[{text:system}]},contents,generationConfig:{temperature:.7,maxOutputTokens:heavy?32000:6000}};
+  const tc=thinkCfg(cfg.model,heavy);if(tc)body.generationConfig.thinkingConfig=tc;
   if(KIND)body.safetySettings=KIDSAFE;
   if(search)body.tools=[{google_search:{}}];
-  let r=await http('POST',API+cfg.model+':generateContent',JSON.stringify(body));
+  let acc='',gm={},finish='',blocked=false;
+  const on=d=>{try{const j=JSON.parse(d);if(j.error){finish='ERROR';return}const c=(j.candidates||[])[0];
+    if(!c){if(j.promptFeedback&&j.promptFeedback.blockReason)blocked=true;return}
+    const t=((c.content&&c.content.parts)||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+    if(c.groundingMetadata)gm=c.groundingMetadata;if(c.finishReason)finish=c.finishReason;
+    if(t){acc+=t;if(onText)onText(acc)}}catch(e){}};
+  const send=()=>{acc='';gm={};finish='';blocked=false;return httpStream(API+cfg.model+':streamGenerateContent?alt=sse',JSON.stringify(body),on)};
+  let r=await send();
+  if(r.status===400&&/think/i.test(r.text)&&body.generationConfig.thinkingConfig){ls.set('robby-think-off-'+cfg.model,true);delete body.generationConfig.thinkingConfig;r=await send()}
   let searchFailed=false;
-  if(search&&(r.status===429||r.status===400||r.status===403)&&!/api key/i.test(r.text)){searchFailed=true;delete body.tools;r=await http('POST',API+cfg.model+':generateContent',JSON.stringify(body))}
+  if(search&&(r.status===429||r.status===400||r.status===403)&&!/api key/i.test(r.text)){searchFailed=true;delete body.tools;r=await send()}
   if(r.status!==200)return {error:errText(r)};
-  let d;try{d=JSON.parse(r.text)}catch(e){return {error:'Unverständliche Antwort von Google.'}}
-  const c=(d.candidates||[])[0];
-  if(!c||!c.content)return {error:c&&c.finishReason==='SAFETY'?'Dazu kann ich leider nichts sagen.':'Ich habe keine Antwort bekommen. Frag nochmal anders.'};
-  const text=(c.content.parts||[]).map(p=>p.text||'').join('').trim();
-  const gm=c.groundingMetadata||{};
+  const text=acc.trim();
+  if(!text)return {error:finish==='SAFETY'||blocked?'Dazu kann ich leider nichts sagen.':'Ich habe keine Antwort bekommen. Frag nochmal anders.'};
   const sources=(gm.groundingChunks||[]).map(x=>x.web).filter(w=>w&&/^https:\/\//.test(w.uri||'')).map(w=>({uri:w.uri,title:String(w.title||'Quelle')})).slice(0,6);
   const sugg=gm.searchEntryPoint&&gm.searchEntryPoint.renderedContent||'';
   return {text,sources,sugg,searchFailed};
@@ -941,7 +966,7 @@ async function ask(text){
   if(!text)text=(ph&&ph.q)||PHOTO_Q;
   busy=true;send.disabled=true;q.value='';q.style.height='';clearPhoto();$('#hsugg').hidden=true;
   sfx('senden');const um={role:'user',content:(ph?'📷 ':'')+text,ts:Date.now()};if(ph)um.img=ph.thumb;hist.push(um);bubble(um);saveHist();
-  const wait=bubble({role:'model',content:cfg.search?'🔎 Ich denke nach und schaue nach …':'Ich denke nach …'});
+  const wait=bubble({role:'model',content:'💭 …'});
   mood(cfg.search?'searching':'thinking');say.textContent=pick(['Hmm, lass mich überlegen …','Moment, ich schau mal nach …','Gute Frage! Einen Augenblick …']);
   const contents=hist.slice(-14).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}));
   while(contents.length&&contents[0].role!=='user')contents.shift();
@@ -959,7 +984,9 @@ async function ask(text){
     if(fp)contents[contents.length-1].parts.push({text:fpText(fp)+'\nBeantworte die Frage anhand dieser Live-Daten, kurz (nächste 2–3 passende Fahrten bzw. beste Verbindung). Nicht raten.'});
     else contents[contents.length-1].parts.push({text:'(Live-Fahrplan nicht verfügbar oder Haltestelle unklar. Bitte die Person, die Haltestelle genauer zu nennen, z. B. „Abfahrten ab S Marzahn“ oder „von Alexanderplatz nach Zoo“.)'})}
   if(ph){const last=contents[contents.length-1];last.parts=[{inlineData:{mimeType:'image/jpeg',data:ph.b64}},{text:(ph.task||PHOTO_TASK)+'\n\nFrage der Person: '+text}]}
-  const r=await gemini(contents,systemText(),cfg.search&&!wx&&!fp);
+  const web=cfg.search&&!wx&&!fp&&!dk&&(NEEDWEB.test(text)||!!ph&&/kauf|preis|wo gibt|bekomm/i.test(text));
+  const wt=wait.querySelector('.txt');let first=true;
+  const r=await gemini(contents,systemText(),web,full=>{if(first){first=false;mood('talking');say.textContent=pick(['Moment …','Ich schreibe …','Gleich fertig …'])}wt.textContent=clean(full)||'…';log.scrollTop=log.scrollHeight});
   wait.remove();
   if(r.error&&fp){const am={role:'model',content:'Hier sind die Live-Daten. (Gemini war gerade nicht erreichbar.)',q:text,fahrplan:fp};hist.push(am);saveHist();bubble(am);mood('');}
   else if(r.error&&wx){const am={role:'model',content:'Hier ist das Wetter für '+wx.ort+'. (Gemini war gerade nicht erreichbar, deshalb nur die Daten.)',q:text,wetter:wx};hist.push(am);saveHist();bubble(am);mood('');}

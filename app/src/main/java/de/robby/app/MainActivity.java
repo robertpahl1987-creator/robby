@@ -217,6 +217,39 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Gemini-Antwort Stück für Stück (Streaming): jedes Stück über streamTeil(id, json), Ende über streamEnde(id, status, fehlertext). */
+        @JavascriptInterface
+        public void httpStream(String id, String url, String schluessel, String body) {
+            new Thread(() -> {
+                int status = 0; StringBuilder fehler = new StringBuilder();
+                if (url == null || !url.startsWith(GEMINI)) { js("window.streamEnde && streamEnde(" + JSONObject.quote(id) + ",0,'')"); return; }
+                HttpURLConnection c = null;
+                try {
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(15000); c.setReadTimeout(120000);
+                    c.setRequestMethod("POST"); c.setDoOutput(true);
+                    c.setRequestProperty("x-goog-api-key", schluessel);
+                    c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
+                    status = c.getResponseCode();
+                    if (status >= 400) {
+                        InputStream in = c.getErrorStream();
+                        if (in != null) try (BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"))) { String z; while ((z = r.readLine()) != null) fehler.append(z).append('\n'); }
+                    } else {
+                        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                            String z;
+                            while ((z = r.readLine()) != null) {
+                                z = z.trim();
+                                if (z.startsWith("data:")) js("window.streamTeil && streamTeil(" + JSONObject.quote(id) + "," + JSONObject.quote(z.substring(5).trim()) + ")");
+                            }
+                        }
+                    }
+                } catch (Exception e) { if (status == 0) status = 0; }
+                finally { if (c != null) c.disconnect(); }
+                js("window.streamEnde && streamEnde(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(fehler.toString()) + ")");
+            }).start();
+        }
+
         /** Anfrage an Robbys Gedächtnis-Datenbank (Supabase). Kopfzeilen als JSON. */
         @JavascriptInterface
         public void http2(String id, String methode, String url, String kopf, String body) {
